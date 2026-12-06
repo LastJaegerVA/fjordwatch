@@ -65,7 +65,7 @@ test('game crash collection (Windows event, coredump, GPU, mid-session BSOD)', (
   assert.ok(er.crashes.some((c) => c.kind === 'system'));
 });
 
-test('Proton logs and shader caches on a fake home', () => {
+test('Proton logs and shader caches on a fake home', { skip: process.platform === 'win32' && 'Linux paths only' }, () => {
   const home = tmp();
   fakeSteam(home);
   fs.writeFileSync(path.join(home, 'steam-1091500.log'), 'ok line\n0124:err:vulkan:init failed\nwine: Unhandled page fault\n');

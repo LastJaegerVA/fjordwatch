@@ -54,7 +54,7 @@ test('backup: versions, hard links for unchanged files, excludes, pruning, resto
   await assert.rejects(backup.restoreTo(snaps[1].dir, null, restoreRoot), 'never overwrites');
 });
 
-test('game saves: Proton prefix and Steam Cloud folders', async () => {
+test('game saves: Proton prefix and Steam Cloud folders', { skip: process.platform === 'win32' && 'Linux paths only' }, async () => {
   const home = tmp();
   const lib = path.join(home, '.local', 'share', 'Steam');
   const pfx = path.join(lib, 'steamapps', 'compatdata', '1245620', 'pfx', 'drive_c', 'users', 'steamuser');
@@ -89,7 +89,7 @@ test('config snapshots: compare pairs version changes', async () => {
 
 // ---------- security ----------
 
-test('security: ss parsing, exe extraction, suspicious startup on Linux', async () => {
+test('security: ss parsing, exe extraction, suspicious startup on Linux', { skip: process.platform === 'win32' && 'Linux paths only' }, async () => {
   const ports = security.parseSs('tcp LISTEN 0 4096 0.0.0.0:1716 0.0.0.0:* users:(("kdeconnectd",pid=12,fd=3))\nudp UNCONN 0 0 [::1]:323 [::]:*\ntcp LISTEN 0 128 [fe80::1%eth0]:22 [::]:*');
   assert.deepEqual(ports[0], { proto: 'tcp', addr: '0.0.0.0', port: 1716, process: 'kdeconnectd' });
   assert.equal(ports[1].addr, '::1');
