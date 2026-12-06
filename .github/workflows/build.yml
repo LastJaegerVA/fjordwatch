@@ -1,0 +1,58 @@
+name: Build installers
+
+# Runs the tests on every push. Pushing a tag like v0.1.0 also builds the
+# Windows installer (Setup.exe), the Arch/CachyOS package and the AppImage,
+# and attaches them to a release.
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm test
+      - name: Build Windows installer
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          # Downloads NSIS into the electron-builder cache, then builds our own installer script.
+          npx electron-builder --win nsis --publish never || true
+          rm -rf dist
+          npm run dist:win
+      - name: Build Linux packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update && sudo apt-get install -y zstd
+          npm run dist:linux
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fjordwatch-${{ runner.os }}
+          path: |
+            dist/*.exe
+            dist/*.pkg.tar.*
+            dist/*.AppImage
+            dist/*.yml
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          # latest*.yml and .blockmap files let the app update itself.
+          files: |
+            dist/*.exe
+            dist/*.pkg.tar.*
+            dist/*.AppImage
+            dist/latest*.yml

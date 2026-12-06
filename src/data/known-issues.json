@@ -1,0 +1,122 @@
+{
+  "version": 1,
+  "updated": "2026-12-03",
+  "issues": [
+    {
+      "id": "win-dcom-10016",
+      "platform": "windows",
+      "match": { "source": "Microsoft-Windows-DistributedCOM", "eventId": 10016 },
+      "title": { "en": "DCOM 10016 is harmless", "nb": "DCOM 10016 er ufarlig" },
+      "text": {
+        "en": "Microsoft documents these permission warnings as expected and safe to ignore. They appear on almost every Windows PC and do not cause crashes.",
+        "nb": "Microsoft beskriver disse tillatelsesvarslene som forventet og trygge å ignorere. De finnes på nesten alle Windows-PC-er og forårsaker ikke krasj."
+      },
+      "link": "https://learn.microsoft.com/troubleshoot/windows-client/application-management/event-10016-logged-when-accessing-dcom"
+    },
+    {
+      "id": "win-kp41-zero",
+      "platform": "windows",
+      "match": { "source": "Microsoft-Windows-Kernel-Power", "eventId": 41, "prop0": "^0$" },
+      "title": { "en": "Restart without a blue screen", "nb": "Omstart uten blåskjerm" },
+      "text": {
+        "en": "Kernel-Power 41 with bug check code 0 means Windows had no chance to write a crash dump: the PC lost power, froze completely, or was reset with the power button. On desktops this most often points to an unstable overclock/undervolt or memory profile, overheating, or the power supply — not to Windows itself.",
+        "nb": "Kernel-Power 41 med feilkode 0 betyr at Windows ikke rakk å lagre en krasjdump: PC-en mistet strøm, frøs helt eller ble startet på nytt med strømknappen. På stasjonære PC-er peker dette oftest på ustabil overklokking/undervolting eller minneprofil, overoppheting eller strømforsyningen — ikke på Windows selv."
+      },
+      "link": "https://learn.microsoft.com/troubleshoot/windows-client/performance/windows-kernel-event-id-41-error"
+    },
+    {
+      "id": "win-tdr-amd",
+      "platform": "windows",
+      "match": { "rule": "win.bsod", "message": "0x0+116|VIDEO_TDR" },
+      "title": { "en": "VIDEO_TDR_FAILURE: clean driver reinstall usually helps", "nb": "VIDEO_TDR_FAILURE: ren reinstallasjon av driveren hjelper som regel" },
+      "text": {
+        "en": "Windows gave the graphics driver about two seconds to respond and it didn't. The most effective fixes, in order: clean-reinstall the GPU driver (AMD Cleanup Utility or DDU in safe mode), remove any GPU overclock/undervolt, and check GPU temperatures with the Stress test tab.",
+        "nb": "Windows ga grafikkdriveren rundt to sekunder på å svare, og den gjorde det ikke. De mest effektive tiltakene, i rekkefølge: reinstaller GPU-driveren rent (AMD Cleanup Utility eller DDU i sikkermodus), fjern overklokking/undervolting av GPU-en, og sjekk GPU-temperaturen i Stresstest-fanen."
+      },
+      "link": "https://learn.microsoft.com/windows-hardware/drivers/debugger/bug-check-0x116---video-tdr-error"
+    },
+    {
+      "id": "win-whea-pcie",
+      "platform": "windows",
+      "match": { "source": "Microsoft-Windows-WHEA-Logger", "eventId": 17 },
+      "title": { "en": "PCIe bus errors", "nb": "PCIe-bussfeil" },
+      "text": {
+        "en": "WHEA event 17 reports errors on the PCIe link (GPU, NVMe drive or chipset). Commonly fixed by reseating the card or riser cable, updating the BIOS, or forcing the PCIe slot one generation lower in the BIOS (e.g. Gen4 instead of Gen5).",
+        "nb": "WHEA-hendelse 17 melder feil på PCIe-forbindelsen (skjermkort, NVMe-disk eller brikkesett). Løses ofte ved å sette kortet eller riserkabelen inn på nytt, oppdatere BIOS, eller sette PCIe-sporet én generasjon lavere i BIOS (f.eks. Gen4 i stedet for Gen5)."
+      }
+    },
+    {
+      "id": "win-wu-0x80070643",
+      "platform": "windows",
+      "match": { "rule": "win.wufail", "message": "0x80070643" },
+      "title": { "en": "Update error 0x80070643", "nb": "Oppdateringsfeil 0x80070643" },
+      "text": {
+        "en": "This code often appears when an update for the Windows Recovery Environment fails because the recovery partition is too small (well known from KB5034441). It does not harm the running system. Microsoft has published steps for resizing the recovery partition manually.",
+        "nb": "Denne koden dukker ofte opp når en oppdatering av gjenopprettingsmiljøet (WinRE) feiler fordi gjenopprettingspartisjonen er for liten (kjent fra KB5034441). Det skader ikke systemet som kjører. Microsoft har publisert fremgangsmåte for å utvide gjenopprettingspartisjonen manuelt."
+      },
+      "link": "https://support.microsoft.com/help/5028997"
+    },
+    {
+      "id": "win-unexpected-6008",
+      "platform": "windows",
+      "match": { "source": "EventLog", "eventId": 6008 },
+      "title": { "en": "Previous shutdown was unexpected", "nb": "Forrige avslutning var uventet" },
+      "text": {
+        "en": "Windows noticed on startup that it was not shut down properly. Look at the Timeline for what happened just before; it usually pairs with Kernel-Power 41.",
+        "nb": "Windows merket ved oppstart at den ikke ble avsluttet ordentlig. Se Tidslinjen for hva som skjedde rett før; den kommer som regel sammen med Kernel-Power 41."
+      }
+    },
+    {
+      "id": "lx-amdgpu-timeout",
+      "platform": "linux",
+      "match": { "rule": "lx.gpuhang" },
+      "title": { "en": "amdgpu GPU timeouts are usually driver or game bugs", "nb": "amdgpu-tidsavbrudd er som regel feil i driver eller spill" },
+      "text": {
+        "en": "A ring timeout means a GPU job never finished. If it happens in one specific game, it is usually a Mesa/RADV or game bug: update the system, then try a different Proton version for that game. If it happens everywhere, remove any GPU overclock/undervolt and test the LTS kernel. Reports with your kernel and Mesa versions go to the AMD Linux issue tracker.",
+        "nb": "Et «ring timeout» betyr at en GPU-jobb aldri ble ferdig. Skjer det i ett bestemt spill, er det som regel en feil i Mesa/RADV eller spillet: oppdater systemet, og prøv en annen Proton-versjon for spillet. Skjer det overalt, fjern overklokking/undervolting av GPU-en og test LTS-kjernen. Feilrapporter med kjerne- og Mesa-versjon sendes til AMDs feilsporing for Linux."
+      },
+      "link": "https://gitlab.freedesktop.org/drm/amd/-/issues"
+    },
+    {
+      "id": "lx-nvme-apst",
+      "platform": "linux",
+      "match": { "rule": "lx.disk", "message": "nvme.*(controller is down|will reset)" },
+      "title": { "en": "NVMe drive dropped out (power saving)", "nb": "NVMe-disken falt ut (strømsparing)" },
+      "text": {
+        "en": "Some NVMe drives disappear when they enter their deepest power-saving state (APST). A widely used workaround is adding the kernel parameter nvme_core.default_ps_max_latency_us=0. Also check for a drive firmware update on the Overview tab.",
+        "nb": "Noen NVMe-disker forsvinner når de går inn i dypeste strømsparingsmodus (APST). En mye brukt løsning er å legge til kjerneparameteren nvme_core.default_ps_max_latency_us=0. Sjekk også om det finnes fastvareoppdatering for disken under Oversikt."
+      },
+      "link": "https://wiki.archlinux.org/title/Solid_state_drive/NVMe#Troubleshooting"
+    },
+    {
+      "id": "lx-mce-ryzen",
+      "platform": "linux",
+      "match": { "rule": "lx.mce" },
+      "title": { "en": "Machine check errors on Ryzen", "nb": "Machine check-feil på Ryzen" },
+      "text": {
+        "en": "On Ryzen, machine check errors under load are most often caused by Curve Optimizer/PBO undervolts that are too aggressive or memory running above what the CPU's memory controller handles reliably. Test with PBO and EXPO off; if the errors stop, re-enable one at a time.",
+        "nb": "På Ryzen skyldes machine check-feil under belastning oftest for aggressiv undervolting med Curve Optimizer/PBO, eller minne som kjører raskere enn prosessorens minnekontroller takler stabilt. Test med PBO og EXPO av; stopper feilene, slå dem på igjen én om gangen."
+      }
+    },
+    {
+      "id": "lx-oom",
+      "platform": "linux",
+      "match": { "rule": "lx.oom" },
+      "title": { "en": "Out of memory", "nb": "Tomt for minne" },
+      "text": {
+        "en": "A program was stopped because RAM ran out. With 32 GB or more this usually means a memory leak in one app; check which app was killed in the sample text.",
+        "nb": "Et program ble stoppet fordi RAM-en tok slutt. Med 32 GB eller mer betyr dette som regel en minnelekkasje i én app; se hvilken app som ble stoppet i eksempelteksten."
+      }
+    },
+    {
+      "id": "any-expo",
+      "platform": "any",
+      "match": { "rule": "win.whea|lx.mce|win.kp41", "minCount": 3 },
+      "title": { "en": "Repeated hardware-level crashes: test without EXPO", "nb": "Gjentatte krasj på maskinvarenivå: test uten EXPO" },
+      "text": {
+        "en": "Three or more hardware-level crashes in a week is a stability problem, not a software one. The quickest test is to load BIOS defaults (EXPO/XMP off, no PBO offsets) for a few days. If the crashes stop, bring settings back one at a time.",
+        "nb": "Tre eller flere krasj på maskinvarenivå i løpet av en uke er et stabilitetsproblem, ikke et programvareproblem. Raskeste test er å laste BIOS-standardinnstillinger (EXPO/XMP av, ingen PBO-justeringer) i noen dager. Stopper krasjene, slå innstillingene på igjen én om gangen."
+      }
+    }
+  ]
+}

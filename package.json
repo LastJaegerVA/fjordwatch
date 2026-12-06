@@ -1,0 +1,73 @@
+{
+  "name": "fjordwatch",
+  "productName": "Fjordwatch",
+  "version": "0.6.8",
+  "description": "Keeps watch over your PC: updates apps and drivers, finds crashes and offers safe, reversible fixes.",
+  "main": "src/main.js",
+  "author": "LastJaegerVA",
+  "license": "MIT",
+  "homepage": "https://github.com/LastJaegerVA/fjordwatch",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "dist:win": "node build/make-win-installer.js",
+    "dist:linux": "electron-builder --linux dir --publish never && python3 build/make-pacman.py && electron-builder --linux AppImage --publish never",
+    "demo": "FJORDWATCH_DEMO=1 electron ."
+  },
+  "build": {
+    "appId": "io.github.lastjaegerva.fjordwatch",
+    "productName": "Fjordwatch",
+    "copyright": "Copyright \u00a9 2026 Jonas Olsen-Sund (LastJaegerVA)",
+    "files": [
+      "src/**/*",
+      "build/icon.png",
+      "package.json",
+      "LICENSE"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "win": {
+      "target": "dir",
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false,
+      "extraResources": [
+        {
+          "from": "vendor/lhm",
+          "to": "lhm",
+          "filter": [
+            "**/*"
+          ]
+        }
+      ]
+    },
+    "linux": {
+      "target": [
+        "dir"
+      ],
+      "icon": "build/icon.png",
+      "category": "System",
+      "maintainer": "LastJaegerVA",
+      "synopsis": "Updates, crash monitoring and safe fixes for your PC"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "LastJaegerVA",
+        "repo": "fjordwatch"
+      }
+    ],
+    "afterPack": "build/afterPack.js"
+  },
+  "devDependencies": {
+    "electron": "^45.6.0",
+    "electron-builder": "^26.18.0",
+    "pe-library": "^2.0.3",
+    "resedit": "^3.1.1"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11",
+    "qrcode": "^1.5.4"
+  }
+}

@@ -1,0 +1,8 @@
+LibreHardwareMonitor 0.9.6
+https://github.com/LibreHardwareMonitor/LibreHardwareMonitor
+
+Bundled unmodified with Fjordwatch so it can read CPU/GPU temperatures, fan
+speeds and power on Windows. LibreHardwareMonitor is licensed under the
+Mozilla Public License 2.0 (LICENSE.txt). Its source code is available at the
+address above. The other DLLs in this folder are its dependencies, under their
+own licences (MIT / .NET Foundation).

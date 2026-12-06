@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'" />
+  <title>Fjordwatch</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <aside class="side">
+    <div class="brand">
+      <img src="../../build/icon.png" alt="" />
+      <div><strong>Fjordwatch</strong><span id="platform"></span></div>
+    </div>
+    <nav>
+      <button data-tab="overview" class="active"><span data-t>Overview</span></button>
+      <div class="nav-h" data-t>Health</div>
+      <button data-tab="crashes"><span data-t>Crash assistant</span> <b id="crash-badge" class="badge hidden"></b></button>
+      <button data-tab="problems"><span data-t>Problems</span> <b id="prob-badge" class="badge hidden"></b></button>
+      <button data-tab="timeline"><span data-t>Timeline</span></button>
+      <button data-tab="hardware"><span data-t>Hardware</span> <b id="hw-badge" class="badge hidden"></b></button>
+      <button data-tab="games"><span data-t>Games</span> <b id="game-badge" class="badge hidden"></b></button>
+      <div class="nav-h" data-t>Maintain</div>
+      <button data-tab="updates"><span data-t>Updates</span> <b id="upd-badge" class="badge hidden"></b></button>
+      <button data-tab="fixes"><span data-t>Repair tools</span></button>
+      <button data-tab="restore"><span data-t>Restore points</span></button>
+      <button data-tab="backup"><span data-t>Backup</span></button>
+      <div class="nav-h" data-t>Speed</div>
+      <button data-tab="optimise"><span data-t>Optimise</span> <b id="opt-badge" class="badge hidden"></b></button>
+      <button data-tab="performance"><span data-t>Performance</span></button>
+      <button data-tab="storage"><span data-t>Storage</span></button>
+      <button data-tab="network"><span data-t>Network</span> <b id="net-badge" class="badge hidden"></b></button>
+      <button data-tab="stress"><span data-t>Stress test</span> <b id="stress-dot" class="dot hidden"></b></button>
+      <div class="nav-h" data-t>Safety</div>
+      <button data-tab="security"><span data-t>Security</span> <b id="sec-badge" class="badge hidden"></b></button>
+      <div class="nav-h" data-t>More</div>
+      <button data-tab="pcs"><span data-t>Other PCs</span></button>
+      <button data-tab="report"><span data-t>Weekly report</span></button>
+      <button data-tab="activity"><span data-t>Activity</span></button>
+      <button data-tab="settings"><span data-t>Settings</span></button>
+    </nav>
+    <div class="side-foot">
+      <div id="gamemode" class="gamemode hidden"></div>
+      <div id="companions" class="companions"></div>
+      <div id="selfupdate" class="selfupdate hidden"></div>
+      <button id="btn-palette" class="ghost small-btn" title="Ctrl+K"><span data-t>Search actions</span> <kbd>Ctrl K</kbd></button>
+      <button id="btn-rp" class="ghost" data-t>Create restore point</button>
+      <div id="busy" class="busy hidden"><i></i><span></span></div>
+    </div>
+  </aside>
+
+  <main>
+    <!-- OVERVIEW -->
+    <section id="tab-overview" class="tab active">
+      <header><h1 data-t>Overview</h1><div class="actions"><button id="ov-refresh" class="ghost" data-t>Refresh</button><button id="do-all" class="primary big-btn" data-t>Do everything</button></div></header>
+      <div id="checkup" class="card hidden"></div>
+      <div class="health card" id="health">
+        <div class="score"><b id="health-score">–</b><span id="health-label"></span></div>
+        <div class="grow"><h2 data-t>PC health</h2><ul id="health-reasons" class="muted"></ul></div>
+      </div>
+      <div id="ov-warnings"></div>
+      <div class="grid">
+        <div class="card"><h2 data-t>System</h2><table id="ov-rows"></table></div>
+        <div class="card"><h2 data-t>Graphics</h2><div id="ov-gpus"></div></div>
+        <div class="card"><h2 data-t>Disks</h2><div id="ov-disks"></div></div>
+        <div class="card" id="ov-sensors-card"><h2 data-t>Temperatures</h2><div id="ov-sensors"></div></div>
+        <div class="card wide">
+          <div class="row"><h2 class="grow" data-t>Disk wear</h2><button id="wear-check" class="ghost" data-t>Check disks now</button></div>
+          <p class="muted small" data-t>Reads each drive's own health and wear counters (needs your password or administrator permission). Readings are saved so Fjordwatch can warn you months before a drive wears out.</p>
+          <div id="wear-list"></div>
+        </div>
+        <div class="card wide"><h2 data-t>Firmware</h2><p id="fw-note" class="muted small"></p><div id="fw-list"><button id="fw-load" class="ghost" data-t>Check firmware</button></div></div>
+        <div class="card wide">
+          <h2 data-t>Startup programs</h2>
+          <p id="startup-note" class="muted small"></p>
+          <div id="startup-list"><button id="startup-load" class="ghost" data-t>Show startup programs</button></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- UPDATES -->
+    <section id="tab-updates" class="tab">
+      <header>
+        <h1 data-t>Updates</h1>
+        <div class="actions">
+          <button id="upd-check" class="ghost" data-t>Check now</button>
+          <button id="upd-install" class="primary" disabled data-t>Install selected</button>
+        </div>
+      </header>
+      <p class="muted" data-t>A restore point is made automatically before anything is installed. Nothing installs without you pressing the button (unless you turn on automatic app updates in Settings).</p>
+      <div id="upd-progress" class="card hidden">
+        <div class="row"><strong class="grow" id="upd-prog-label"></strong><span id="upd-prog-count" class="muted small"></span></div>
+        <div class="bar wide-bar"><i id="upd-prog-bar"></i></div>
+        <div id="upd-prog-item" class="small muted ellipsis"></div>
+      </div>
+      <div id="news"></div>
+      <div id="amd"></div>
+      <div id="upd-failed"></div>
+      <div id="upd-groups"><p class="muted" data-t>Press “Check now”.</p></div>
+      <div id="hidden-card" class="card hidden">
+        <div class="row"><h2 class="grow" data-t>Blocked updates</h2><button id="hidden-load" class="ghost" data-t>Show blocked updates</button></div>
+        <p class="muted small" data-t>Updates you blocked here will not be installed by Windows Update until you unblock them. Use this for a driver version you know causes problems.</p>
+        <div id="hidden-list"></div>
+      </div>
+    </section>
+
+    <!-- PROBLEMS -->
+    <section id="tab-crashes" class="tab">
+      <header>
+        <h1 data-t>Crash assistant</h1>
+        <div class="actions"><label class="check"><input type="checkbox" id="cr-solved" /> <span data-t>Show solved</span></label><button id="cr-scan" class="ghost" data-t>Check now</button></div>
+      </header>
+      <p class="muted small" data-t>Fjordwatch watches the system logs all the time. When something crashes, it opens a case here with a step-by-step plan. Try one step at a time: if the crash comes back, Fjordwatch notices and moves on to the next step. A case is solved after 7 days without the crash.</p>
+      <div id="cr-list"></div>
+    </section>
+
+    <section id="tab-optimise" class="tab">
+      <header>
+        <h1 data-t>Optimise</h1>
+        <div class="actions"><label class="check"><input type="checkbox" id="op-hidden" /> <span data-t>Show hidden</span></label><button id="op-scan" class="ghost" data-t>Check now</button></div>
+      </header>
+      <p class="muted small" data-t>Fjordwatch checks your settings every 6 hours and only suggests changes with a real, measurable effect. Every change made here can be undone with one click.</p>
+      <div id="op-list"></div>
+      <div id="op-applied"></div>
+    </section>
+
+    <section id="tab-problems" class="tab">
+      <header>
+        <h1 data-t>Problems</h1>
+        <div class="actions">
+          <select id="prob-days">
+            <option value="1" data-t>Last 24 hours</option>
+            <option value="7" selected data-t>Last 7 days</option>
+            <option value="30" data-t>Last 30 days</option>
+          </select>
+          <label class="check"><input type="checkbox" id="prob-noise" /> <span data-t>Show harmless</span></label>
+          <button id="prob-scan" class="ghost" data-t>Scan</button>
+          <button id="prob-export" class="ghost" data-t>Export report</button>
+        </div>
+      </header>
+      <div id="patterns"></div>
+      <div id="ai-card" class="card">
+        <div class="row"><h2 class="grow" data-t>Ask Claude about these problems</h2><button id="ai-preview" class="ghost" data-t>See what is sent</button><button id="ai-ask" class="primary" data-t>Ask Claude</button></div>
+        <p class="muted small" data-t>Optional. Sends the problem report (hardware, errors and recent updates, no personal files) to Anthropic's API using your own API key, and shows a ranked diagnosis.</p>
+        <input id="ai-question" class="wide-input" data-tp="Optional question, e.g. “Why does my PC restart when I play?”" />
+        <pre id="ai-preview-box" class="hidden"></pre>
+        <div id="ai-answer"></div>
+      </div>
+      <div id="dumps-card" class="card hidden">
+        <div class="row"><h2 class="grow" data-t>Crash dumps (blue screens)</h2><button id="dumps-load" class="ghost" data-t>Read crash dumps</button></div>
+        <p id="dumps-note" class="muted small" data-t>Reads the files Windows saves after a blue screen and, with WinDbg installed, names the driver that caused it.</p>
+        <div id="dumps-list"></div>
+      </div>
+      <div id="prob-list"><p class="muted" data-t>Press “Scan” to read the system logs.</p></div>
+    </section>
+
+    <!-- GAMES -->
+    <section id="tab-games" class="tab">
+      <header>
+        <h1 data-t>Games</h1>
+        <div class="actions"><button id="games-load" class="ghost" data-t>Refresh</button></div>
+      </header>
+      <p id="games-summary" class="muted"></p>
+      <div class="card"><h2 data-t>Game crashes (last 30 days)</h2><div id="games-crashes"><p class="muted" data-t>Press “Refresh”.</p></div></div>
+      <div class="card" id="proton-card"><h2 data-t>Proton logs</h2><p class="muted small" data-t>Proton writes a log for a game when you add PROTON_LOG=1 %command% to the game's launch options in Steam. Fjordwatch reads those logs and counts errors.</p><div id="proton-list"></div></div>
+      <div class="card">
+        <div class="row"><h2 class="grow" data-t>Shader caches</h2><button id="shader-load" class="ghost" data-t>Measure</button><button id="shader-clear" class="primary" disabled data-t>Clear selected</button></div>
+        <p class="muted small" data-t>Clearing shader caches often fixes stutter or graphics glitches after a driver update. The first launch of each game afterwards is slower while shaders are rebuilt. Close Steam and games first.</p>
+        <div id="shader-list"></div>
+      </div>
+      <div class="card"><h2 data-t>Game sessions</h2><p class="muted small" data-t>With game mode on, Fjordwatch notices when a game is running, pauses its checks and notifications, and records the session so crashes can be linked to games.</p><div id="sessions-list"></div></div>
+    </section>
+
+
+    <!-- HARDWARE -->
+    <section id="tab-hardware" class="tab">
+      <header><h1 data-t>Hardware</h1><button id="hw-load" class="ghost" data-t>Refresh</button></header>
+      <div id="hw-warnings"></div>
+      <div class="grid">
+        <div class="card"><h2 data-t>Fans and pumps</h2><div id="hw-fans"></div><p class="muted small" data-t>GPU fans stop on purpose when the card is cool (zero-RPM mode), so 0 RPM is only flagged when the GPU is hot.</p></div>
+        <div class="card"><h2 data-t>Power draw</h2><div id="hw-power"></div></div>
+        <div class="card wide"><h2 data-t>USB and devices</h2><p class="muted small" data-t>Devices that keep disconnecting or report errors in the last 7 days.</p><div id="hw-periph"></div></div>
+        <div class="card wide"><h2 data-t>Memory (RAM) test</h2><div id="hw-ram"></div></div>
+      </div>
+    </section>
+
+    <!-- BACKUP -->
+    <section id="tab-backup" class="tab">
+      <header><h1 data-t>Backup</h1><button id="bk-new" class="primary" data-t>New backup</button></header>
+      <p class="muted" data-t>Each backup run makes a dated copy. Files that did not change are linked to the previous copy, so every version looks complete but only changed files take space.</p>
+      <div id="bk-sets"></div>
+      <div id="bk-edit" class="card form hidden">
+        <h2 data-t>Backup settings</h2>
+        <label><span data-t>Name</span> <input id="bk-name" class="wide-input" /></label>
+        <div><b data-t>Folders to back up</b><div id="bk-sources"></div><button id="bk-add-src" class="ghost small-btn" data-t>Add folder…</button></div>
+        <div><b data-t>Destination</b> <span id="bk-dest" class="muted"></span> <button id="bk-pick-dest" class="ghost small-btn" data-t>Choose…</button><p class="muted small" data-t>An external drive, a second disk or a cloud-synced folder (OneDrive, Dropbox, Google Drive).</p></div>
+        <label><span data-t>When</span> <select id="bk-schedule"><option value="manual" data-t>Only when I press Run</option><option value="daily" data-t>Every day</option><option value="weekly" data-t>Every week</option></select></label>
+        <label><span data-t>Versions to keep</span> <input id="bk-keep" type="number" min="1" max="100" value="10" /></label>
+        <div class="actions"><button id="bk-save" class="primary" data-t>Save</button><button id="bk-cancel" class="ghost" data-t>Cancel</button></div>
+      </div>
+      <div class="card">
+        <div class="row"><h2 class="grow" data-t>Game saves</h2><button id="sv-find" class="ghost" data-t>Find saves</button><button id="sv-backup" class="primary" data-t>Back up now</button></div>
+        <p class="muted small" data-t>Finds save folders for your Steam games (including inside Proton prefixes) and Steam Cloud copies. With the setting on, saves are backed up automatically before every update.</p>
+        <div id="sv-list"></div>
+      </div>
+      <div class="card">
+        <div class="row"><h2 class="grow" data-t>What changed on this PC</h2><button id="st-snap" class="ghost" data-t>Take snapshot now</button></div>
+        <p class="muted small" data-t>Every day and before updates, Fjordwatch saves a small text record of installed programs, drivers, services and important settings files. Compare two days to see exactly what changed.</p>
+        <div class="row"><select id="st-from"></select> → <select id="st-to"></select><button id="st-compare" class="ghost" data-t>Compare</button></div>
+        <div id="st-diff"></div>
+      </div>
+      <div class="card">
+        <div class="row"><h2 class="grow" data-t>When the PC will not start</h2><button id="guide-save" class="ghost" data-t>Save for my phone</button></div>
+        <div id="guide"></div>
+      </div>
+    </section>
+
+    <!-- PERFORMANCE -->
+    <section id="tab-performance" class="tab">
+      <header><h1 data-t>Performance</h1><button id="pf-load" class="ghost" data-t>Refresh</button></header>
+      <div class="grid">
+        <div class="card"><h2 data-t>Boot time</h2><div id="pf-boot"></div></div>
+        <div class="card"><h2 data-t>Slowest startup services</h2><div id="pf-slow"></div></div>
+        <div class="card wide"><h2 data-t>Background resource use (last 24 hours)</h2><div id="pf-leaks"></div><div id="pf-hogs"></div></div>
+        <div class="card wide">
+          <div class="row"><h2 class="grow" data-t>Benchmarks</h2><button class="ghost" data-bench="cpu" data-t>Test CPU</button><button class="ghost" data-bench="disk" data-t>Test disk</button><button class="ghost" data-bench="gpu" data-t>Test GPU</button></div>
+          <p class="muted small" data-t>Short tests you can repeat after updates. If a result drops more than 10 % below your usual score, Fjordwatch flags it.</p>
+          <div id="pf-bench"></div>
+        </div>
+        <div class="card wide">
+          <div class="row"><h2 class="grow" data-t>Frame times</h2><button id="pf-frames-folder" class="ghost small-btn" data-t>Log folder…</button></div>
+          <p class="muted small" id="pf-frames-help"></p>
+          <div id="pf-frames"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STORAGE -->
+    <section id="tab-storage" class="tab">
+      <header><h1 data-t>Storage</h1></header>
+      <div class="card">
+        <div class="row"><h2 class="grow" data-t>What is using space</h2><button id="sp-pick" class="ghost" data-t>Choose folder…</button><button id="sp-scan" class="primary" data-t>Scan home folder</button></div>
+        <div id="sp-progress" class="muted small"></div>
+        <div id="sp-tree"></div>
+        <div id="sp-big"></div>
+      </div>
+      <div class="card">
+        <div class="row"><h2 class="grow" data-t>Duplicate files</h2><label class="muted small"><span data-t>Larger than</span> <input id="dp-min" type="number" value="50" min="1" /> MB</label><button id="dp-scan" class="primary" data-t>Find duplicates</button></div>
+        <p class="muted small" data-t>Compares file contents, not just names. Removing moves the file to the trash, so it can be restored.</p>
+        <div id="dp-progress" class="muted small"></div>
+        <div id="dp-list"></div>
+      </div>
+      <div class="card" id="bt-card">
+        <div class="row"><h2 class="grow" data-t>Btrfs health</h2><button id="bt-check" class="ghost" data-t>Check</button><button id="bt-scrub" class="ghost" data-t>Start scrub</button></div>
+        <p class="muted small" data-t>A scrub reads all data and checks it against its checksums. Run one every month or two; it runs in the background.</p>
+        <div id="bt-status"></div>
+      </div>
+    </section>
+
+    <!-- NETWORK -->
+    <section id="tab-network" class="tab">
+      <header><h1 data-t>Network</h1><div class="actions"><select id="nt-hours"><option value="24" data-t>Last 24 hours</option><option value="168" data-t>Last 7 days</option></select><button id="nt-load" class="ghost" data-t>Refresh</button></div></header>
+      <div class="grid">
+        <div class="card wide"><h2 data-t>Connection quality</h2><p class="muted small" data-t>Fjordwatch checks the connection to two internet hosts every 30 seconds. An outage means both were unreachable.</p><div id="nt-stats"></div><canvas id="nt-chart" width="900" height="160"></canvas><div id="nt-outages"></div></div>
+        <div class="card wide">
+          <div class="row"><h2 class="grow" data-t>Speed test</h2><button id="nt-speed" class="primary" data-t>Run speed test</button></div>
+          <p class="muted small" data-t>Uses Cloudflare's speed test servers and downloads about 100 MB and uploads about 40 MB. Set your plan speed in Settings to compare.</p>
+          <div id="nt-speed-result"></div><div id="nt-speed-hist"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECURITY -->
+    <section id="tab-security" class="tab">
+      <header><h1 data-t>Security</h1><button id="sc-load" class="ghost" data-t>Check now</button></header>
+      <div class="card"><h2 data-t>Protection</h2><div id="sc-checks"><p class="muted" data-t>Press “Check now”.</p></div></div>
+      <div class="card"><h2 data-t>Startup programs</h2><p class="muted small" data-t>Flags programs that start from temporary or hidden folders, run scripts, or (on Linux) were not installed by any package.</p><div id="sc-startup"></div></div>
+      <div class="card"><h2 data-t>Programs listening on the network</h2><p class="muted small" data-t>“All networks” means other devices can try to connect. That is normal for things like KDE Connect, Steam and game servers; close anything you don't recognise.</p><div id="sc-ports"></div></div>
+      <div class="card" id="sc-pw"><h2 data-t>Passwords and recovery codes</h2><p class="muted small" data-t>Use a password manager and keep two-factor recovery codes somewhere safe and offline.</p><div id="sc-pw-app"></div></div>
+    </section>
+
+    <!-- OTHER PCS -->
+    <section id="tab-pcs" class="tab">
+      <header><h1 data-t>Other PCs</h1><button id="pcs-load" class="ghost" data-t>Refresh</button></header>
+      <p class="muted" data-t>See the health of other PCs on your home network that run Fjordwatch. On the other PC, turn on Settings → Remote status page and copy its address here.</p>
+      <div id="pcs-list"></div>
+      <div class="card form">
+        <h2 data-t>Add a PC</h2>
+        <input id="pcs-name" class="wide-input" data-tp="Name, e.g. “Brother's PC”" />
+        <input id="pcs-url" class="wide-input" data-tp="Address with token, e.g. http://192.168.68.61:47800/?token=…" />
+        <div class="actions"><button id="pcs-add" class="primary" data-t>Add</button></div>
+      </div>
+    </section>
+
+    <!-- TIMELINE -->
+    <section id="tab-timeline" class="tab">
+      <header>
+        <h1 data-t>Timeline</h1>
+        <div class="actions">
+          <select id="tl-days">
+            <option value="7" data-t>Last 7 days</option>
+            <option value="14" selected data-t>Last 14 days</option>
+            <option value="30" data-t>Last 30 days</option>
+          </select>
+          <button id="tl-load" class="ghost" data-t>Load</button>
+        </div>
+      </header>
+      <p class="muted" data-t>Crashes shown next to updates, driver changes and repairs, so you can see what changed before problems started.</p>
+      <div id="tl-suspects"></div>
+      <div id="tl-list"></div>
+    </section>
+
+    <!-- RESTORE POINTS -->
+    <section id="tab-restore" class="tab">
+      <header><h1 data-t>Restore points</h1><button id="rp-load" class="ghost" data-t>Load restore points</button></header>
+      <p id="rp-note" class="muted"></p>
+      <div id="rp-list"></div>
+    </section>
+
+    <!-- STRESS TEST -->
+    <section id="tab-stress" class="tab">
+      <header>
+        <h1 data-t>Stress test</h1>
+      </header>
+      <div class="card" id="st-builtin">
+        <div class="row"><h2 class="grow" data-t>Built-in stress test</h2><span id="st-sys" class="muted small"></span></div>
+        <p class="muted small" data-t>Choose what you want to check. Fjordwatch picks the right test and a recommended length, checks every calculation for errors, and stops by itself if anything gets too hot.</p>
+        <div id="st-scenarios" class="scen-grid"></div>
+        <div id="st-config" class="hidden">
+          <div id="st-scen-info" class="small"></div>
+          <div class="st-opts">
+            <label class="check"><input type="checkbox" id="st-cpu" /> CPU</label>
+            <label class="check"><input type="checkbox" id="st-ram" /> RAM</label>
+            <label class="check"><input type="checkbox" id="st-gpu" /> GPU</label>
+            <label><span data-t>Length</span> <input type="number" id="st-min" min="1" max="600" /> <span data-t>minutes</span></label>
+          </div>
+          <details class="small"><summary data-t>Advanced settings</summary>
+            <div class="st-opts">
+              <label><span data-t>CPU threads</span> <input type="number" id="st-threads" min="1" /></label>
+              <label><span data-t>RAM to test</span> <input type="number" id="st-rampct" min="5" max="85" value="60" /> <span data-t>% of free memory</span></label>
+              <label><span data-t>GPU resolution</span> <select id="st-res"><option value="window">1280×720</option><option value="1080p" selected>1920×1080</option><option value="1440p">2560×1440</option><option value="4k">3840×2160</option><option value="native" data-t>Same as screen</option></select></label>
+              <label class="check"><input type="checkbox" id="st-show" checked /> <span data-t>Show the GPU test window</span></label>
+              <label><span data-t>Stop if CPU reaches</span> <input type="number" id="st-cpumax" value="98" min="70" max="105" /> °C</label>
+              <label><span data-t>Stop if GPU goes above</span> <input type="number" id="st-gpumax" value="110" min="70" max="115" /> °C</label>
+            </div>
+          </details>
+          <div class="actions"><button id="st-start" class="primary" data-t>Start test</button><button id="st-cancel" class="ghost" data-t>Cancel</button></div>
+        </div>
+        <div id="st-run" class="hidden">
+          <div class="row"><strong class="grow" id="st-run-title"></strong><span id="st-run-time" class="mono"></span><button id="st-stop" class="primary danger-btn" data-t>Stop test</button></div>
+          <div class="bar wide-bar"><i id="st-run-bar"></i></div>
+          <div id="st-run-stats" class="stats"></div>
+        </div>
+        <div id="st-result"></div>
+      </div>
+      <div class="card">
+        <div class="row"><h2 class="grow" data-t>Monitor only</h2><span id="stress-time" class="muted"></span><button id="stress-btn" class="ghost" data-t>Start monitoring</button></div>
+        <p class="muted small" data-t>Use this while you run another program or a game: Fjordwatch only records temperatures and catches errors. The built-in test above starts monitoring by itself.</p>
+      </div>
+      <div id="stress-note"></div>
+      <div class="grid">
+        <div class="card"><h2 data-t>Now</h2><div id="stress-now"></div></div>
+        <div class="card"><h2 data-t>Highest</h2><div id="stress-max"></div></div>
+        <div class="card wide"><h2 data-t>History</h2><canvas id="stress-chart" width="900" height="220"></canvas><div id="stress-legend" class="legend"></div></div>
+        <div class="card wide"><h2 data-t>Errors during the test</h2><div id="stress-errors"><p class="muted" data-t>None so far.</p></div></div>
+      </div>
+    </section>
+
+    <!-- FIXES -->
+    <section id="tab-fixes" class="tab">
+      <header><h1 data-t>Repair tools</h1></header>
+      <p class="muted"><span data-t>Tools marked</span> <span class="pill" data-t>restore point</span> <span data-t>make one first and stop if that fails.</span></p>
+      <div id="fix-list" class="grid"></div>
+    </section>
+
+    <!-- REPORT -->
+    <section id="tab-report" class="tab">
+      <header>
+        <h1 data-t>Weekly report</h1>
+        <div class="actions"><button id="rep-load" class="ghost" data-t>Refresh</button><button id="rep-export" class="ghost" data-t>Export problem report</button></div>
+      </header>
+      <div id="rep-body"></div>
+    </section>
+
+    <!-- ACTIVITY -->
+    <section id="tab-activity" class="tab">
+      <header><h1 data-t>Activity</h1></header>
+      <p class="muted" data-t>Everything Fjordwatch did, saved so you can always see what changed.</p>
+      <pre id="log"></pre>
+    </section>
+
+    <!-- SETTINGS -->
+    <section id="tab-settings" class="tab">
+      <header><h1 data-t>Settings</h1></header>
+      <form id="settings" class="card form">
+        <label><span data-t>Language</span>
+          <select name="language">
+            <option value="" data-t>Same as system</option>
+            <option value="en">English</option>
+            <option value="nb">Norsk (bokmål)</option>
+          </select>
+        </label>
+        <label><span data-t>Look for new crashes every</span> <input type="number" name="watchMinutes" min="5" max="1440" /> <span data-t>minutes</span></label>
+        <label><span data-t>Check for updates every</span> <input type="number" name="updateCheckHours" min="1" max="168" /> <span data-t>hours</span></label>
+        <label class="check"><input type="checkbox" name="notify" /> <span data-t>Show notifications</span></label>
+        <label class="check"><input type="checkbox" name="weeklyReport" /> <span data-t>Weekly report notification</span></label>
+        <label class="check"><input type="checkbox" name="autoUpdateApps" /> <span data-t>Install app updates automatically</span> <span class="muted" id="auto-scope"></span></label>
+        <label class="check"><input type="checkbox" name="gameMode" /> <span data-t>Game mode: pause checks and notifications while a game is running</span></label>
+        <label class="check"><input type="checkbox" name="logTemps" /> <span data-t>Keep a 7-day temperature log (for crash pattern detection)</span></label>
+        <label class="check"><input type="checkbox" name="checkSelfUpdate" /> <span data-t>Check for new versions of Fjordwatch</span></label>
+        <label class="check"><input type="checkbox" name="openAtLogin" /> <span data-t>Start with the computer (in the tray)</span></label>
+        <label class="check"><input type="checkbox" name="startMinimized" /> <span data-t>Start minimized to the tray</span></label>
+        <label class="check danger" id="allow-nosnap"><input type="checkbox" name="allowWithoutSnapshot" /> <span data-t>Allow changes when no snapshot tool is installed (not recommended)</span></label>
+        <p class="muted" data-t>Drivers and system updates are never installed automatically. Closing the window keeps Fjordwatch watching from the tray.</p>
+        <div class="actions"><button class="primary" type="submit" data-t>Save</button><span id="settings-saved" class="muted hidden" data-t>Saved</span></div>
+      </form>
+      <div class="card form">
+        <h2 data-t>Appearance</h2>
+        <label><span data-t>Theme</span>
+          <select name="theme" form="settings"><option value="fjord" data-t>Fjord (dark)</option><option value="light" data-t>Light</option><option value="midnight" data-t>Midnight</option><option value="contrast" data-t>High contrast</option></select>
+        </label>
+      </div>
+      <div class="card form">
+        <h2 data-t>Monitoring</h2>
+        <label class="check"><input type="checkbox" name="resourceMonitor" form="settings" /> <span data-t>Track background CPU and memory use (finds resource hogs and memory leaks)</span></label>
+        <label class="check"><input type="checkbox" name="netMonitor" form="settings" /> <span data-t>Monitor the internet connection</span></label>
+        <label class="check"><input type="checkbox" name="speedTestDaily" form="settings" /> <span data-t>Run a speed test once a day</span></label>
+        <label><span data-t>Internet plan (Mbit/s)</span> <input type="number" name="planDown" form="settings" min="0" /> / <input type="number" name="planUp" form="settings" min="0" /> <span class="muted small" data-t>down / up</span></label>
+        <label><span data-t>Power supply (watts)</span> <input type="number" name="psuWatts" form="settings" min="0" /></label>
+        <label class="check"><input type="checkbox" name="saveBackupBeforeUpdates" form="settings" /> <span data-t>Back up game saves before installing updates</span></label>
+        <div><span data-t>Game save backup folder</span>: <span id="sv-dest" class="muted"></span> <button id="sv-dest-pick" class="ghost small-btn" data-t>Choose…</button></div>
+      </div>
+      <div class="card form">
+        <h2 data-t>Phone notifications</h2>
+        <p class="muted small" data-t>Get Fjordwatch alerts on your phone. ntfy: install the ntfy app, subscribe to a hard-to-guess topic name, and paste https://ntfy.sh/that-topic here. Discord: paste a channel webhook address.</p>
+        <input name="ntfyUrl" form="settings" class="wide-input" data-tp="https://ntfy.sh/your-secret-topic" />
+        <input name="discordWebhook" form="settings" class="wide-input" data-tp="https://discord.com/api/webhooks/…" />
+        <label><span data-t>Send</span> <select name="pushLevel" form="settings"><option value="important" data-t>Only important alerts</option><option value="all" data-t>All notifications</option></select></label>
+        <div class="actions"><button id="push-test" type="button" class="ghost" data-t>Send test</button><span id="push-status" class="muted small"></span></div>
+      </div>
+      <div class="card form">
+        <h2 data-t>Remote status page</h2>
+        <p class="muted small" data-t>A read-only page on your home network that shows this PC's health, for your phone or another PC with Fjordwatch. Nothing can be changed through it, and it needs a secret token.</p>
+        <label class="check"><input type="checkbox" name="remoteEnabled" form="settings" /> <span data-t>Turn on the remote status page</span></label>
+        <label><span data-t>Port</span> <input type="number" name="remotePort" form="settings" min="1024" max="65535" /></label>
+        <div id="remote-info"></div>
+        <div class="actions"><button id="remote-token" type="button" class="ghost" data-t>Make a new token</button></div>
+      </div>
+      <div class="card">
+        <div class="row"><h2 class="grow" data-t>Rule packs (plugins)</h2><button id="pl-import" class="ghost" data-t>Import…</button><button id="pl-example" class="ghost" data-t>Create example</button><button id="pl-folder" class="ghost" data-t>Open folder</button></div>
+        <p class="muted small" data-t>Rule packs add known issues and log rules written by you or others. They are JSON data only and can never run programs or commands.</p>
+        <div id="pl-list"></div>
+      </div>
+      <div class="card form">
+        <h2 data-t>Ask Claude (optional)</h2>
+        <p class="muted small" data-t>Paste an API key from console.anthropic.com. It is stored encrypted on this PC and only used when you press “Ask Claude”. Usage is billed to your Anthropic account.</p>
+        <div class="row"><input id="ai-key" type="password" class="wide-input grow" autocomplete="off" /><button id="ai-key-save" class="primary" data-t>Save key</button><button id="ai-key-clear" class="ghost" data-t>Remove</button></div>
+        <span id="ai-key-status" class="muted small"></span>
+        <label><span data-t>Model</span> <input name="aiModel" form="settings" class="wide-input" data-tp="Default (claude-sonnet-5-5)" /></label>
+      </div>
+      <div class="card">
+        <div class="row"><h2 class="grow" data-t>Setup checklist</h2><button id="setup-open" class="ghost" data-t>Open checklist</button></div>
+        <p class="muted small" data-t>Checks that the helper tools Fjordwatch uses are installed and offers to install the missing ones.</p>
+      </div>
+      <div class="card">
+        <h2 data-t>About</h2>
+        <p class="muted small"><span id="about-version"></span> · © 2026 Jonas Olsen-Sund (LastJaegerVA) · MIT</p>
+        <button id="su-check" class="ghost" data-t>Check for Fjordwatch updates</button> <span id="su-status" class="muted small"></span>
+      </div>
+    </section>
+  </main>
+
+  <div id="modal" class="modal hidden">
+    <div class="card">
+      <h2 id="modal-title"></h2>
+      <p id="modal-body"></p>
+      <input id="modal-input" class="hidden" />
+      <div class="actions"><button id="modal-cancel" class="ghost" data-t>Cancel</button><button id="modal-ok" class="primary" data-t>Continue</button></div>
+    </div>
+  </div>
+
+  <div id="setup" class="modal hidden">
+    <div class="card setup-card">
+      <h2 data-t>Welcome to Fjordwatch</h2>
+      <p class="muted" data-t>A quick check of the tools Fjordwatch works with. Required items keep your PC safe (restore points before changes); the rest unlock extra features.</p>
+      <div id="setup-list"><p class="muted" data-t>Checking…</p></div>
+      <div class="actions"><button id="setup-recheck" class="ghost" data-t>Check again</button><button id="setup-close" class="primary" data-t>Done</button></div>
+    </div>
+  </div>
+
+  <div id="palette" class="modal hidden">
+    <div class="card palette-card">
+      <input id="palette-input" class="wide-input" autocomplete="off" data-tp="Type to search tabs and actions…" />
+      <div id="palette-list"></div>
+      <p class="muted small" data-t>↑ ↓ to choose, Enter to run, Esc to close. Ctrl+1–9 opens tabs.</p>
+    </div>
+  </div>
+
+  <script src="i18n.js"></script>
+  <script src="app.js"></script>
+  <script src="app4.js"></script>
+  <script src="app5.js"></script>
+</body>
+</html>
