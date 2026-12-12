@@ -1,6 +1,6 @@
 // Fjordwatch — main process: window, tray, background watch, self-update
 // and IPC. Copyright (c) 2026 Jonas Olsen-Sund (LastJaegerVA). MIT licence.
-const { app, BrowserWindow, ipcMain, Tray, Menu, Notification, nativeImage, shell, dialog, net, safeStorage, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, Tray, Menu, Notification, nativeImage, shell, dialog, net, safeStorage, screen, powerSaveBlocker } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const i18n = require('./core/i18n');
@@ -14,6 +14,7 @@ const { StressRunner, overLimit } = require('./core/stresstest');
 const crashassist = require('./core/crashassist');
 const advisor = require('./core/advisor');
 const checkup = require('./core/checkup');
+const memtest = require('./core/memtest');
 const hardwareMod = require('./core/hardware');
 const { ps } = require('./core/run');
 
@@ -353,11 +354,57 @@ function gpuStressStop() {
 // ---------- built-in stress test: orchestration ----------
 
 const stressRunner = new StressRunner();
+
+// ---------- memory test ----------
+const memRunner = new memtest.MemTestRunner();
+let memBlocker = null, memLast = null;
+
+async function memNow() {
+  return (core.platform === 'windows' ? await memtest.windowsMemory(ps) : null) || memtest.linuxMemory();
+}
+
+async function memInfo() {
+  const mem = await memNow();
+  if (!lastAdvice && !core.demo) adviceCheck().catch(() => {});
+  return {
+    totalGB: mem.total / 2 ** 30, freeGB: mem.free / 2 ** 30, commitGB: Number.isFinite(mem.commit) ? mem.commit / 2 ** 30 : null,
+    testableGB: memtest.budget(mem, 100) / 2 ** 30, threads: memtest.defaultThreads(), cpus: os.cpus().length,
+    speed: state.memtestSpeed || null, ram: lastAdvice ? lastAdvice.ram : null,
+    tests: memtest.TESTS.map((t) => ({ ...t, ...memtest.TEST_INFO()[t.id] })), last: memLast,
+  };
+}
+
+async function memStart(opts) {
+  if (test && test.running) throw new Error(L('A stress test is running. Stop it first.', 'En stresstest kjører. Stopp den først.'));
+  const mem = await memNow();
+  const o = { tests: Array.isArray(opts.tests) ? opts.tests.map(String) : memtest.TEST_IDS, passes: Math.max(0, Math.min(1000, Number(opts.passes) || 0)), pct: Math.max(10, Math.min(100, Number(opts.pct) || 90)), threads: Number(opts.threads) || 0, bitFadeSec: Math.max(0, Math.min(5400, Number(opts.bitFadeSec) || 0)), preset: String(opts.preset || 'custom').slice(0, 20) };
+  if (core.demo) o.bytes = 256 * 2 ** 20;
+  memRunner.onFinish = (r) => memFinish(r, o).catch((e) => log('Memory test: ' + e.message));
+  const st = await memRunner.start(o, mem);
+  try { memBlocker = powerSaveBlocker.start('prevent-app-suspension'); } catch {}
+  log(L(`Memory test started (${o.preset}): ${(st.planned / 2 ** 30).toFixed(1)} GB on ${st.threads} threads, ${o.passes || '∞'} pass(es).`, `Minnetest startet (${o.preset}): ${(st.planned / 2 ** 30).toFixed(1)} GB på ${st.threads} tråder, ${o.passes || '∞'} runde(r).`));
+  memLast = null;
+  return st;
+}
+
+async function memFinish(r, o) {
+  if (memBlocker != null) { try { powerSaveBlocker.stop(memBlocker); } catch {} memBlocker = null; }
+  const diag = memtest.diagnose({ errors: r.errors, lanes: r.lanes, byTest: r.byTest, bytesTested: r.allocated, passes: r.passesDone, totalBytes: r.memTotal, ram: lastAdvice ? lastAdvice.ram : null });
+  if (r.crash) { diag.verdict = 'failed'; diag.title = L('The memory test stopped with an error', 'Minnetesten stoppet med en feil'); diag.text = r.crash; }
+  memLast = { time: new Date().toISOString(), preset: o.preset, reason: r.reason, elapsed: r.elapsed, bytes: r.allocated, memTotal: r.memTotal, threads: r.threads, passes: r.passesDone, errors: r.errors, byTest: r.byTest, lanes: r.lanes, errs: r.errs.slice(0, 30), gbPerSec: r.gbPerSec, allocError: r.allocError, ram: lastAdvice ? lastAdvice.ram : null, diag };
+  appendJsonl('memtest.jsonl', memLast);
+  if (r.elapsed > 60 && r.gbPerSec > 0) { state.memtestSpeed = r.gbPerSec * 2 ** 30; writeJson('state.json', state); }
+  log((r.errors ? '✖ ' : '✔ ') + L(`Memory test: ${diag.title}. ${(r.allocated / 2 ** 30).toFixed(1)} GB, ${r.passesDone} pass(es), ${Math.round(r.elapsed / 60)} min.`, `Minnetest: ${diag.title}. ${(r.allocated / 2 ** 30).toFixed(1)} GB, ${r.passesDone} runde(r), ${Math.round(r.elapsed / 60)} min.`));
+  recordAction({ type: 'test', title: L('Memory test: ', 'Minnetest: ') + diag.title, ok: !r.errors && r.passesDone > 0 });
+  if (r.reason !== 'stopped' || r.errors) notify(diag.title, diag.text.slice(0, 140), !!r.errors, 'memtest');
+  send('memtest-done', memLast);
+}
 let test = null;
 
 // cfg: { scenario, stages: [{ cpu, ram, gpu, minutes }], threads, ramPct, gpu: { show, resolution }, limits: { cpuMax, gpuMax } }
 async function testStart(cfg) {
   if (test && test.running) throw new Error(L('A stress test is already running.', 'En stresstest kjører allerede.'));
+  if (memRunner.status().running) throw new Error(L('The memory test is running. Stop it first.', 'Minnetesten kjører. Stopp den først.'));
   const stages = (cfg.stages || []).filter((st) => st && (st.cpu || st.ram || st.gpu)).map((st) => ({ cpu: !!st.cpu, ram: !!st.ram, gpu: !!st.gpu, minutes: Math.max(1, Math.min(600, Number(st.minutes) || 10)) })).slice(0, 4);
   if (!stages.length) throw new Error(L('Choose at least one part to test.', 'Velg minst én del å teste.'));
   test = {
@@ -648,7 +695,7 @@ async function adviceCheck() {
   const dismissed = new Set(state.adviceDismissed || []);
   const applied = readJson('tweaks.json', {});
   const findings = advisor.evaluate(facts).map((f) => ({ ...f, dismissed: dismissed.has(f.id) })).filter((f) => !applied[f.id]);
-  lastAdvice = { time: new Date().toISOString(), findings, applied: Object.entries(applied).map(([id, a]) => ({ id, ...a })), platform: facts.platform };
+  lastAdvice = { ram: advisor.ramSpeed(facts.ram), time: new Date().toISOString(), findings, applied: Object.entries(applied).map(([id, a]) => ({ id, ...a })), platform: facts.platform };
   return lastAdvice;
 }
 
@@ -891,6 +938,11 @@ function registerIpc() {
   h('stress:stop', async () => { const st = await core.stopStress(); recordStressPeaks(st); return st; });
   h('stress:status', () => core.stressStatus());
   h('stresstest:start', (cfg) => testStart(cfg || {}));
+  h('memtest:info', () => memInfo());
+  h('memtest:start', (opts) => memStart(opts || {}));
+  h('memtest:stop', () => memRunner.stop());
+  h('memtest:status', () => ({ ...memRunner.status(), last: memLast }));
+  h('memtest:history', () => readJsonl('memtest.jsonl', 200).slice(-20).reverse());
   h('stresstest:stop', () => testFinish('stopped'));
   h('stresstest:status', async () => { const st = testStatus(); if (st.running) st.gpu = await gpuStressStatus(); return st; });
   h('stresstest:info', () => ({ threads: os.cpus().length, cpu: (os.cpus()[0] || {}).model || '', ramGB: Math.round(os.totalmem() / 1073741824), availGB: Math.round(require('./core/stresstest').availableMemory() / 1073741824) }));
@@ -1143,6 +1195,6 @@ if (!app.requestSingleInstanceLock()) {
     if (!core.demo) crashWatcher = crashassist.startWatcher({ platform: core.platform, onHit: () => watchProblems(false), psRun: async (s) => (await ps(s, { timeout: 30000 })).stdout });
     setTimeout(() => adviceTick(), 3 * 60 * 1000);
   });
-  app.on('before-quit', () => { quitting = true; remote.stop(); if (crashWatcher) crashWatcher.stop(); gpuStressStop(); stressRunner.stop(); });
+  app.on('before-quit', () => { quitting = true; remote.stop(); memRunner.stop().catch(() => {}); if (crashWatcher) crashWatcher.stop(); gpuStressStop(); stressRunner.stop(); });
   app.on('window-all-closed', () => { if (!tray) app.quit(); });
 }

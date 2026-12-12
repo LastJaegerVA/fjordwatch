@@ -31,6 +31,7 @@
       <button data-tab="storage"><span data-t>Storage</span></button>
       <button data-tab="network"><span data-t>Network</span> <b id="net-badge" class="badge hidden"></b></button>
       <button data-tab="stress"><span data-t>Stress test</span> <b id="stress-dot" class="dot hidden"></b></button>
+      <button data-tab="memtest"><span data-t>Memory test</span> <b id="mem-dot" class="dot hidden"></b></button>
       <div class="nav-h" data-t>Safety</div>
       <button data-tab="security"><span data-t>Security</span> <b id="sec-badge" class="badge hidden"></b></button>
       <div class="nav-h" data-t>More</div>
@@ -318,6 +319,35 @@
     </section>
 
     <!-- STRESS TEST -->
+    <section id="tab-memtest" class="tab">
+      <header>
+        <h1 data-t>Memory test</h1>
+        <div class="actions"><span id="mt-sys" class="muted small"></span></div>
+      </header>
+      <p class="muted small" data-t>Tests your RAM with the classic MemTest86 methods, but on every core at once, so the memory controller is under real load. That is what finds unstable EXPO/XMP settings. When it finds an error, it tells you which data bit failed and what that means.</p>
+      <div id="mt-setup">
+        <div id="mt-presets" class="scen-grid"></div>
+        <div id="mt-config" class="card hidden">
+          <div id="mt-preset-info"></div>
+          <details class="small"><summary data-t>Advanced settings</summary>
+            <div id="mt-tests" class="mt-tests"></div>
+            <div class="row wrap gap">
+              <label><span data-t>Passes</span> <input id="mt-passes" type="number" min="0" max="1000" value="3" /> <span class="muted small" data-t>(0 = until stopped)</span></label>
+              <label><span data-t>Memory to test (% of free)</span> <input id="mt-pct" type="number" min="10" max="100" value="90" /></label>
+              <label><span data-t>Threads</span> <input id="mt-threads" type="number" min="1" max="32" /></label>
+              <label><span data-t>Bit fade wait (min)</span> <input id="mt-fade" type="number" min="0" max="90" value="2" /></label>
+            </div>
+          </details>
+          <p id="mt-estimate" class="small"></p>
+          <p class="muted small" data-t>Close games and browsers first: Fjordwatch can only test the memory Windows is not using. You can leave the PC alone; it will not go to sleep during the test.</p>
+          <div class="actions"><button id="mt-start" class="primary big-btn" data-t>Start memory test</button></div>
+        </div>
+      </div>
+      <div id="mt-run" class="card hidden"></div>
+      <div id="mt-result"></div>
+      <div id="mt-history"></div>
+    </section>
+
     <section id="tab-stress" class="tab">
       <header>
         <h1 data-t>Stress test</h1>
@@ -500,5 +530,6 @@
   <script src="app.js"></script>
   <script src="app4.js"></script>
   <script src="app5.js"></script>
+  <script src="app6.js"></script>
 </body>
 </html>

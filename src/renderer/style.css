@@ -232,3 +232,22 @@ button.big-btn { padding: 9px 18px; font-weight: 600; }
 #checkup .tbar { margin: 8px 0; }
 #modal-body { white-space: pre-line; }
 .sev-fixed { border-left: 4px solid var(--ok); opacity: .8; }
+
+/* v0.7: memory test */
+.alert.bad-bg { border-color: var(--high); background: #e5534b18; }
+.mt-tests { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
+.mt-test { display: flex; gap: 8px; align-items: flex-start; }
+.mt-test input { margin-top: 3px; }
+.mt-steps { columns: 2; margin: 8px 0; padding-left: 0; list-style: none; }
+.mt-steps li { padding: 2px 0; color: var(--muted); }
+.mt-steps li.mt-ok { color: var(--ok); } .mt-steps li.mt-bad { color: var(--high); font-weight: 600; } .mt-steps li.mt-now { color: var(--text); font-weight: 600; }
+.lanes { display: grid; grid-template-columns: repeat(64, 1fr); gap: 2px; margin: 4px 0 10px; max-width: 640px; }
+.lanes i { height: 14px; background: var(--panel2); border-radius: 2px; }
+.lanes i.hit { background: var(--high); }
+table.mt-errs { border-collapse: collapse; width: 100%; margin-top: 6px; }
+table.mt-errs th, table.mt-errs td { text-align: left; padding: 3px 8px; border-bottom: 1px solid var(--line); }
+#mt-config label { display: inline-flex; gap: 6px; align-items: center; margin: 6px 14px 6px 0; }
+#mt-config input[type=number] { width: 72px; }
+.mt-commit { margin: 0 0 10px; }
+.pill.mt-extra { margin: 0 6px; font-size: 10px; border-color: var(--accent); color: var(--accent); }
+#mt-presets.scen-grid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }

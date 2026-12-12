@@ -46,6 +46,8 @@ async function doStep(inc, s) {
       await tried(inc, s);
       if (r && r.code === 0 && !r.opened) await info(t('Rollback finished'), t('Restart the computer now to finish.'));
     } catch (e) { info(t('Rollback failed'), e.message); }
+  } else if (s.kind === 'test' && s.scenario === 'expo') {
+    goto('memtest');
   } else if (s.kind === 'test') {
     goto('stress');
     await loadStressTab();
