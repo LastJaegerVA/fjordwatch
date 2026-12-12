@@ -419,6 +419,15 @@ async function testTick() {
     gpuStressStop();
   }
   const st = test.stages[test.stage];
+  if (st.ram && s.ram) {
+    // Say so in the log when memory could only be partly reserved, and stop
+    // with an "incomplete" result when none could be reserved at all.
+    if (s.ram.allocError && !test.ramNoted) {
+      test.ramNoted = true;
+      log(L(`Stress test: the RAM part could only reserve ${(s.ram.allocated / 1073741824).toFixed(1)} of ${(s.ram.bytes / 1073741824).toFixed(1)} GB (${s.ram.allocError}).`, `Stresstest: RAM-delen fikk bare reservert ${(s.ram.allocated / 1073741824).toFixed(1)} av ${(s.ram.bytes / 1073741824).toFixed(1)} GB (${s.ram.allocError}).`));
+    }
+    if (s.ram.failed) return testFinish('done');
+  }
   if (st.gpu && !gpuWin && test.gpuInfo && !test.gpuInfo.error) return testFinish('closed');
   if (Date.now() - test.stageStarted >= st.minutes * 60000) {
     if (test.stage + 1 < test.stages.length) {
@@ -447,7 +456,9 @@ async function testFinish(reason, detail) {
   const sysErrors = (mon.errors || []).filter((p) => p.severity === 'high' || p.severity === 'medium');
   // A part that was selected but could not run makes the result incomplete, never "passed".
   const gpuFailed = test.stages.some((x) => x.gpu) && (!test.gpuInfo || test.gpuInfo.error || !(t.gpuFrames > 0));
-  const ramFailed = test.stages.some((x) => x.ram) && !!(s.ram && (s.ram.tooLittle || s.ram.workerError));
+  const ramFailed = test.stages.some((x) => x.ram) && s.ram && (s.ram.tooLittle ? 'too-little' : s.ram.failed || s.ram.workerError || null);
+  // A RAM part that could not reserve any memory is reported as incomplete, even if the test was stopped.
+  if (reason === 'stopped' && s.ram && s.ram.failed) reason = 'done';
   if (reason === 'done' && (gpuFailed || ramFailed)) { reason = 'incomplete'; detail = { gpu: gpuFailed ? (test.gpuInfo && test.gpuInfo.error) || 'no frames' : null, ram: ramFailed }; }
   const passed = reason === 'done' && !calcErrors && !sysErrors.length;
   test.result = {

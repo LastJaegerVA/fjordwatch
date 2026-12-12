@@ -46,11 +46,26 @@ loop();
 const RAM_WORKER = `
 const { parentPort, workerData } = require('worker_threads');
 const { bytes } = workerData;
-const CHUNK = 256 * 1024 * 1024;
+// Reserve the memory in chunks. When Windows refuses a chunk (commit limit
+// reached, for example with a small or disabled page file), try smaller
+// chunks, then give the last one back so the system keeps some headroom.
+// Whatever could be reserved is tested; the error is reported, never hidden.
+const SIZES = [256, 64, 16].map((m) => m * 1024 * 1024);
 const chunks = [];
-try {
-  for (let left = bytes; left > 0; left -= CHUNK) chunks.push(new Uint32Array(new ArrayBuffer(Math.min(CHUNK, left))));
-} catch (e) { parentPort.postMessage({ allocError: e.message, allocated: chunks.reduce((n, c) => n + c.byteLength, 0) }); }
+let allocated = 0, allocError = null, si = 0, lastNote = Date.now();
+while (allocated < bytes && si < SIZES.length) {
+  const want = Math.min(SIZES[si], bytes - allocated);
+  try {
+    chunks.push(new Uint32Array(new ArrayBuffer(want)));
+    allocated += want;
+  } catch (e) {
+    allocError = (e && e.message) || String(e);
+    si++;
+    continue;
+  }
+  if (Date.now() - lastNote >= 500) { parentPort.postMessage({ allocating: true, allocated }); lastNote = Date.now(); }
+}
+if (allocError && chunks.length > 1) allocated -= chunks.pop().byteLength;
 let stop = false, errors = 0, verified = 0, pass = 0, last = Date.now();
 parentPort.on('message', (m) => { if (m === 'stop') stop = true; });
 const PATTERNS = [
@@ -75,7 +90,7 @@ function step() {
   if (Date.now() - last >= 1000) { parentPort.postMessage({ verified, errors, pass }); verified = 0; last = Date.now(); }
   setImmediate(step);
 }
-parentPort.postMessage({ ready: true, allocated: chunks.reduce((n, c) => n + c.byteLength, 0) });
+parentPort.postMessage({ ready: true, allocated, allocError });
 step();
 `;
 
@@ -135,7 +150,7 @@ class StressRunner {
       const total = ramBudget(Number(opts.ram.pct) || 50);
       const n = Math.max(1, Math.min(8, Math.floor(os.cpus().length / 4)));
       const per = Math.floor(total / n / 4) * 4;
-      this.state.ram = { bytes: per * n, allocated: 0, workers: n, gbPerSec: 0, verified: 0, errors: 0, passes: 0, rates: new Array(n).fill(0), passList: new Array(n).fill(0) };
+      this.state.ram = { bytes: per * n, allocated: 0, workers: n, gbPerSec: 0, verified: 0, errors: 0, passes: 0, rates: new Array(n).fill(0), passList: new Array(n).fill(0), allocList: new Array(n).fill(0), readyCount: 0 };
       if (per < 64 * 1048576) {
         this.state.ram.tooLittle = true;
       } else {
@@ -143,11 +158,16 @@ class StressRunner {
           const w = new Worker(RAM_WORKER, { eval: true, workerData: { bytes: per } });
           w.on('message', (m) => {
             const r = this.state.ram;
-            if (m.ready || m.allocError) r.allocated += m.allocated || 0;
-            if (m.allocError) r.allocError = m.allocError;
+            if (m.allocated != null) { r.allocList[i] = m.allocated; r.allocated = r.allocList.reduce((a, b) => a + b, 0); }
+            if (m.ready) {
+              r.readyCount++;
+              if (m.allocError) r.allocError = m.allocError;
+              // Every worker is ready and none could reserve anything: the RAM part cannot run.
+              if (r.readyCount >= r.workers && r.allocated === 0) r.failed = r.allocError || 'no memory could be reserved';
+            }
             if (m.verified != null) { r.rates[i] = m.verified; r.verified += m.verified; r.errors += m.errors - (r['e' + i] || 0); r['e' + i] = m.errors; r.passList[i] = m.pass; r.passes = Math.min(...r.passList); r.gbPerSec = r.rates.reduce((a, b) => a + b, 0) / 1073741824; }
           });
-          w.on('error', (e) => { this.state.ram.workerError = e.message; });
+          w.on('error', (e) => { this.state.ram.workerError = e.message; this.state.ram.failed = this.state.ram.failed || e.message; });
           this.workers.push(w);
         }
       }
@@ -168,7 +188,7 @@ class StressRunner {
   status() {
     const s = this.state;
     const clean = (o, drop) => (o ? Object.fromEntries(Object.entries(o).filter(([k]) => !drop.includes(k) && !/^e\d+$/.test(k))) : null);
-    return { running: s.running, started: s.started, cpu: clean(s.cpu, ['perThread']), ram: clean(s.ram, ['rates', 'passList']) };
+    return { running: s.running, started: s.started, cpu: clean(s.cpu, ['perThread']), ram: clean(s.ram, ['rates', 'passList', 'allocList', 'readyCount']) };
   }
 }
 

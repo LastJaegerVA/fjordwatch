@@ -545,12 +545,14 @@ function showRunning(st) {
       $('#st-run-stats').replaceChildren(
         r.cpu ? stat(r.cpu.opsPerSec.toLocaleString(), t('CPU calculations/s')) : null,
         r.cpu ? stat(s.totals.cpuErrors, t('CPU errors'), s.totals.cpuErrors) : null,
-        r.ram ? stat(r.ram.tooLittle ? '–' : `${(r.ram.allocated / 1073741824).toFixed(1)} GB`, t('RAM under test')) : null,
+        r.ram ? stat(r.ram.tooLittle ? '–' : `${(r.ram.allocated / 1073741824).toFixed(1)} GB`, r.ram.allocated || r.ram.failed || r.ram.passes || r.ram.verified ? t('RAM under test') : t('Reserving memory…')) : null,
         r.ram ? stat(r.ram.passes, t('RAM passes')) : null,
         r.ram ? stat(s.totals.ramErrors, t('RAM errors'), s.totals.ramErrors) : null,
         s.gpu ? stat(s.gpu.fps, 'GPU FPS') : null,
         s.gpu ? stat(s.totals.gpuErrors, t('GPU errors'), s.totals.gpuErrors) : null,
-        s.gpuInfo && s.gpuInfo.error ? h('div', { class: 'bad small' }, s.gpuInfo.error) : null);
+        s.gpuInfo && s.gpuInfo.error ? h('div', { class: 'bad small' }, s.gpuInfo.error) : null,
+        r.ram && (r.ram.failed || r.ram.workerError) ? h('div', { class: 'bad small' }, t('The RAM part could not run: ') + (r.ram.failed || r.ram.workerError)) : null,
+        r.ram && !r.ram.failed && r.ram.allocError ? h('div', { class: 'small muted' }, t('Windows only let the test reserve {a} of {b} GB, so that much is tested.', { a: (r.ram.allocated / 1073741824).toFixed(1), b: (r.ram.bytes / 1073741824).toFixed(1) })) : null);
       renderStress(await call(window.fw.stressStatus));
     } catch {}
   };
@@ -576,7 +578,8 @@ function showResult(s) {
   if (r.reason === 'gpu-error') advice.push(t('The GPU test could not run: ') + (r.detail && r.detail.message));
   if (r.reason === 'incomplete') {
     if (r.detail && r.detail.gpu) advice.push(t('The GPU part could not run, so the graphics card was not tested: ') + r.detail.gpu);
-    if (r.detail && r.detail.ram) advice.push(t('There was not enough free memory for the RAM part. Close some programs and try again.'));
+    if (r.detail && r.detail.ram === 'too-little') advice.push(t('There was not enough free memory for the RAM part. Close some programs and try again.'));
+    else if (r.detail && r.detail.ram) advice.push(t('The RAM part could not run: ') + r.detail.ram + ' ' + t('Close other programs and try again. If it keeps failing, test the memory with MemTest86 instead.'));
   }
   const passed = r.passed;
   const stopped = r.reason === 'stopped' || r.reason === 'closed';
