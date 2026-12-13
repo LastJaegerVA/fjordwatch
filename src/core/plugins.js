@@ -16,14 +16,14 @@ function validate(obj) {
   if (!Array.isArray(issues) || !Array.isArray(rules)) errs.push(L('"knownIssues" and "rules" must be lists.', '«knownIssues» og «rules» må være lister.'));
   if (!issues.length && !rules.length) errs.push(L('The plugin has no known issues or rules.', 'Utvidelsen har ingen kjente problemer eller regler.'));
   for (const x of [...issues, ...rules]) {
-    if (!x || !ID.test(String(x.id || ''))) { errs.push(L(`Invalid id: ${x && x.id}`, `Ugyldig id: ${x && x.id}`)); continue; }
-    if (!x.title) errs.push(L(`${x.id}: missing title`, `${x.id}: mangler tittel`));
-    if (!x.match || typeof x.match !== 'object') errs.push(L(`${x.id}: missing match`, `${x.id}: mangler match`));
+    if (!x || !ID.test(String(x.id || ''))) { errs.push(L.t("Invalid id: {0}", "Ugyldig id: {0}", [x && x.id])); continue; }
+    if (!x.title) errs.push(L.t("{0}: missing title", "{0}: mangler tittel", [x.id]));
+    if (!x.match || typeof x.match !== 'object') errs.push(L.t("{0}: missing match", "{0}: mangler match", [x.id]));
     for (const k of ['message', 'rule', 'prop0']) {
-      if (x.match && x.match[k]) { try { new RegExp(x.match[k]); } catch { errs.push(L(`${x.id}: invalid regular expression in ${k}`, `${x.id}: ugyldig regulært uttrykk i ${k}`)); } }
+      if (x.match && x.match[k]) { try { new RegExp(x.match[k]); } catch { errs.push(L.t("{0}: invalid regular expression in {1}", "{0}: ugyldig regulært uttrykk i {1}", [x.id, k])); } }
     }
-    for (const k of Object.keys(x)) if (/^(run|exec|command|script|code|fix)$/i.test(k)) errs.push(L(`${x.id}: plugins cannot contain "${k}" — only data is allowed.`, `${x.id}: utvidelser kan ikke inneholde «${k}» — bare data er tillatt.`));
-    if (x.link && !/^https:\/\//.test(x.link)) errs.push(L(`${x.id}: links must start with https://`, `${x.id}: lenker må starte med https://`));
+    for (const k of Object.keys(x)) if (/^(run|exec|command|script|code|fix)$/i.test(k)) errs.push(L.t("{0}: plugins cannot contain \"{1}\" — only data is allowed.", "{0}: utvidelser kan ikke inneholde «{1}» — bare data er tillatt.", [x.id, k]));
+    if (x.link && !/^https:\/\//.test(x.link)) errs.push(L.t("{0}: links must start with https://", "{0}: lenker må starte med https://", [x.id]));
   }
   return errs;
 }

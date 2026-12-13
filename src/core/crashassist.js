@@ -42,7 +42,7 @@ function buildPlan(p, { suspects = [], platform = 'windows' } = {}) {
   for (const f of p.fixes || []) {
     if (f.id === 'updates') steps.push({ id: 'fix:updates', kind: 'goto', tab: 'updates', title: L('Install pending driver and system updates', 'Installer ventende driver- og systemoppdateringer') });
     else if (f.id === 'dumps') { if (platform === 'windows') steps.push({ id: 'fix:dumps', kind: 'goto', tab: 'problems', title: L('Read the crash dump to see which driver caused it', 'Les krasjdumpen for å se hvilken driver som var årsaken') }); }
-    else steps.push({ id: 'fix:' + f.id, kind: 'fix', fixId: f.id, arg: f.arg || null, title: null });
+    else steps.push({ id: 'fix:' + f.id + (f.arg ? ':' + f.arg : ''), kind: 'fix', fixId: f.id, arg: f.arg || null, title: f.label || null });
   }
   if (cat === 'app' && p.rule === 'lx.coredump') steps.push({ id: 'fix:reinstall', kind: 'advice', title: L('Update or reinstall the program that crashed', 'Oppdater eller installer programmet som krasjet på nytt'), detail: L('If it keeps crashing after a system update, check the program’s issue tracker or the CachyOS forum.', 'Hvis det fortsetter å krasje etter en systemoppdatering, sjekk programmets feilsporer eller CachyOS-forumet.') });
   if (cat === 'memory') steps.push({ id: 'goto:perf', kind: 'goto', tab: 'optimise', title: L('See what is using the memory', 'Se hva som bruker minnet'), detail: L('The performance advisor lists programs that use a lot of memory or keep growing.', 'Ytelsesrådgiveren viser programmer som bruker mye minne eller vokser hele tiden.') });

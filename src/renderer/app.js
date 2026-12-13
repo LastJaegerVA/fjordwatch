@@ -58,8 +58,8 @@ function errorBox(where, e) {
   where.replaceChildren(h('div', { class: 'alert high' }, t('Something went wrong: ') + e.message));
 }
 
-const fmtTime = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString(lang() === 'nb' ? 'nb-NO' : undefined); };
-const fmtDay = (day) => new Date(day + 'T12:00:00').toLocaleDateString(lang() === 'nb' ? 'nb-NO' : undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+const fmtTime = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString(locale()); };
+const fmtDay = (day) => new Date(day + 'T12:00:00').toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' });
 
 // ---------- tabs ----------
 function goto(tab) {
@@ -225,7 +225,7 @@ async function scanProblems() {
         p.fixes.length ? h('div', { class: 'actions' }, p.fixes.map((f) =>
           f.id === 'updates' ? h('button', { class: 'ghost', onclick: () => goto('updates') }, t('Go to Updates'))
           : f.id === 'dumps' ? (settings.platform === 'windows' ? h('button', { class: 'ghost', onclick: () => { $('#dumps-card').scrollIntoView(); loadDumps(); } }, t('Read crash dumps')) : null)
-          : h('button', { class: 'primary', onclick: () => runFix(f.id, f.arg) }, fixNames[f.id] || f.id))) : null,
+          : h('button', { class: 'primary', onclick: () => runFix(f.id, f.arg) }, f.label || fixNames[f.id] || f.id))) : null,
         p.sample ? h('pre', { class: 'sample' }, p.sample) : null)),
       hidden ? h('p', { class: 'muted small' }, t('{n} harmless or unrecognised message group(s) hidden.', { n: hidden })) : null);
   } catch (e) { errorBox(list, e); }
@@ -275,7 +275,7 @@ async function loadTimeline() {
       h('h3', {}, fmtDay(d.day)),
       ...d.items.map((e) => h('div', { class: `tl-item tl-${e.type} ${e.severity ? 'sev-' + e.severity : ''}` },
         h('span', { class: 'tl-icon' }, TL_ICON[e.type] || '•'),
-        h('span', { class: 'tl-time muted small' }, new Date(e.time).toLocaleTimeString(lang() === 'nb' ? 'nb-NO' : undefined, { hour: '2-digit', minute: '2-digit' })),
+        h('span', { class: 'tl-time muted small' }, new Date(e.time).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })),
         h('span', { class: 'grow' }, e.title, e.count > 1 ? h('span', { class: 'muted' }, ` ×${e.count}`) : null, e.ok === false ? h('span', { class: 'bad' }, ' (' + t('failed') + ')') : null))))));
   } catch (e) { errorBox($('#tl-list'), e); }
 }
@@ -442,7 +442,11 @@ $('#su-check').onclick = async () => { try { renderSelfUpdate(await call(window.
 // ---------- settings ----------
 async function loadSettings() {
   settings = await call(window.fw.getSettings);
-  setLang(settings.lang);
+  let dict = null;
+  if (settings.lang !== 'en' && settings.lang !== 'nb') { try { dict = await call(window.fw.i18nDict, null, settings.lang); } catch {} }
+  setLang(settings.lang, dict);
+  // Hide languages whose translation is not in this build.
+  if (Array.isArray(settings.langs)) for (const o of [...document.querySelectorAll('#settings select[name=language] option')]) if (o.value && !settings.langs.some((x) => x.code === o.value)) o.remove();
   translatePage();
   const f = $('#settings');
   for (const el of f.elements) {
@@ -606,7 +610,7 @@ async function loadGames() {
       h('div', { class: 'small ' + (l.unhandled ? 'bad' : l.errors ? '' : 'ok') }, l.unhandled ? t('The game crashed (unhandled exception).') : t('{n} error line(s).', { n: l.errors })),
       l.sample ? h('pre', { class: 'sample' }, l.sample) : null))
       : [h('p', { class: 'muted' }, t('No Proton logs found.'))]));
-    $('#sessions-list').replaceChildren(...(g.sessions.length ? g.sessions.map((s) => h('div', { class: 'item row small' }, h('span', { class: 'grow' }, s.name), h('span', { class: 'muted' }, `${fmtTime(s.start)} – ${s.end ? new Date(s.end).toLocaleTimeString(lang() === 'nb' ? 'nb-NO' : undefined, { hour: '2-digit', minute: '2-digit' }) : '…'}`)))
+    $('#sessions-list').replaceChildren(...(g.sessions.length ? g.sessions.map((s) => h('div', { class: 'item row small' }, h('span', { class: 'grow' }, s.name), h('span', { class: 'muted' }, `${fmtTime(s.start)} – ${s.end ? new Date(s.end).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) : '…'}`)))
       : [h('p', { class: 'muted' }, t('No game sessions recorded yet.'))]));
   } catch (e) { errorBox($('#games-crashes'), e); }
 }

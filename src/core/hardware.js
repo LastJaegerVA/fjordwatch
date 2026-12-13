@@ -58,7 +58,7 @@ function readHwmonLinux(base = '/sys/class/hwmon') {
       if (m && !powerDone) {
         const w = Number(readFile(path.join(dir, f))) / 1e6;
         // Hide idle integrated graphics (0 W) — it is just noise.
-        if (w > 0) { out.power.push({ dir: d, name: L(`${dev} power`, `${dev} effekt`), watts: Math.round(w), kind: info.kind === 'gpu' ? 'gpu' : info.kind === 'igpu' ? 'igpu' : info.kind === 'cpu' ? 'cpu' : 'other' }); powerDone = true; }
+        if (w > 0) { out.power.push({ dir: d, name: L.t("{0} power", "{0} effekt", [dev]), watts: Math.round(w), kind: info.kind === 'gpu' ? 'gpu' : info.kind === 'igpu' ? 'igpu' : info.kind === 'cpu' ? 'cpu' : 'other' }); powerDone = true; }
         continue;
       }
       m = f.match(/^temp(\d+)_input$/);
@@ -71,7 +71,7 @@ function readHwmonLinux(base = '/sys/class/hwmon') {
     }
     if (info.kind === 'gpu' || info.kind === 'igpu') {
       const busy = readFile(path.join(dir, 'device', 'gpu_busy_percent'));
-      if (busy !== '' && !(info.kind === 'igpu' && Number(busy) === 0)) out.load.push({ name: L(`${dev} load`, `${dev} belastning`), value: Number(busy), unit: '%', kind: info.kind });
+      if (busy !== '' && !(info.kind === 'igpu' && Number(busy) === 0)) out.load.push({ name: L.t("{0} load", "{0} belastning", [dev]), value: Number(busy), unit: '%', kind: info.kind });
     }
   }
   return out;
@@ -133,9 +133,9 @@ function fanWarnings(now, history = []) {
   for (const f of now.fans) {
     if (f.rpm > 0) continue;
     const ranBefore = history.some((h) => (h.fans || {})[f.name] > 300);
-    if (f.gpu) { if (gpuHot || gpuFanStopped(now)) warn.push(L(`${f.name} is not spinning while the graphics card is hot or under load. Check that nothing (a cable or a GPU support bracket) is touching the fans.`, `${f.name} snurrer ikke mens skjermkortet er varmt eller under last. Sjekk at ingenting (en kabel eller en GPU-støtte) berører viftene.`)); continue; }
-    if (f.pump) warn.push(L(`Pump “${f.name}” reads 0 RPM. Check the AIO pump cable and BIOS pump settings now.`, `Pumpen «${f.name}» viser 0 RPM. Sjekk pumpekabelen og pumpeinnstillingene i BIOS nå.`));
-    else if (ranBefore) warn.push(L(`${f.name} has stopped (it was spinning earlier).`, `${f.name} har stoppet (den snurret tidligere).`));
+    if (f.gpu) { if (gpuHot || gpuFanStopped(now)) warn.push(L.t("{0} is not spinning while the graphics card is hot or under load. Check that nothing (a cable or a GPU support bracket) is touching the fans.", "{0} snurrer ikke mens skjermkortet er varmt eller under last. Sjekk at ingenting (en kabel eller en GPU-støtte) berører viftene.", [f.name])); continue; }
+    if (f.pump) warn.push(L.t("Pump “{0}” reads 0 RPM. Check the AIO pump cable and BIOS pump settings now.", "Pumpen «{0}» viser 0 RPM. Sjekk pumpekabelen og pumpeinnstillingene i BIOS nå.", [f.name]));
+    else if (ranBefore) warn.push(L.t("{0} has stopped (it was spinning earlier).", "{0} har stoppet (den snurret tidligere).", [f.name]));
   }
   return warn;
 }
@@ -150,8 +150,8 @@ function powerSummary(now, history, psuWatts) {
   if (psuWatts && peak) {
     const pct = Math.round(((peak + 100) / psuWatts) * 100);
     note = pct > 85
-      ? L(`Peak CPU+GPU draw plus ~100 W for the rest of the system is about ${pct} % of your ${psuWatts} W PSU. That is close to its limit.`, `Høyeste CPU+GPU-forbruk pluss ~100 W for resten av systemet er omtrent ${pct} % av strømforsyningen på ${psuWatts} W. Det er nær grensen.`)
-      : L(`Peak CPU+GPU draw plus ~100 W for the rest of the system is about ${pct} % of your ${psuWatts} W PSU — plenty of headroom.`, `Høyeste CPU+GPU-forbruk pluss ~100 W for resten av systemet er omtrent ${pct} % av strømforsyningen på ${psuWatts} W — god margin.`);
+      ? L.t("Peak CPU+GPU draw plus ~100 W for the rest of the system is about {0} % of your {1} W PSU. That is close to its limit.", "Høyeste CPU+GPU-forbruk pluss ~100 W for resten av systemet er omtrent {0} % av strømforsyningen på {1} W. Det er nær grensen.", [pct, psuWatts])
+      : L.t("Peak CPU+GPU draw plus ~100 W for the rest of the system is about {0} % of your {1} W PSU — plenty of headroom.", "Høyeste CPU+GPU-forbruk pluss ~100 W for resten av systemet er omtrent {0} % av strømforsyningen på {1} W — god margin.", [pct, psuWatts]);
   }
   return { gpuW: gpu, cpuW: cpu, peakW: peak, note, cpuNote: cpu == null ? (IS_WIN ? L('CPU power needs LibreHardwareMonitor.', 'CPU-effekt krever LibreHardwareMonitor.') : L('CPU power is not shown: the standard CPU sensor driver does not report it, and reading it another way needs root access.', 'CPU-effekt vises ikke: standarddriveren for CPU-sensoren rapporterer det ikke, og å lese det på andre måter krever root-tilgang.')) : '' };
 }
@@ -188,7 +188,7 @@ async function peripherals(days = 7) {
     const ev = await psJson(`Get-WinEvent -FilterHashtable @{ LogName='System'; ProviderName='Microsoft-Windows-Kernel-PnP'; Id=219; StartTime=(Get-Date).AddDays(-${Number(days) || 7}) } -MaxEvents 100 -ErrorAction SilentlyContinue | ForEach-Object { [pscustomobject]@{ time = $_.TimeCreated.ToUniversalTime().ToString('o'); text = ([string]$_.Message).Split([char]10)[0] } } | ConvertTo-Json`).catch(() => []);
     const CODES = { 10: L('cannot start', 'kan ikke starte'), 22: L('disabled', 'deaktivert'), 28: L('no driver installed', 'ingen driver installert'), 43: L('stopped after reporting problems', 'stoppet etter å ha meldt feil'), 45: L('not connected', 'ikke tilkoblet') };
     return {
-      devices: devs.filter((d) => d.code !== 45 && d.code !== 22).map((d) => ({ name: d.name || '?', problem: CODES[d.code] || L(`error code ${d.code}`, `feilkode ${d.code}`), class: d.cls })),
+      devices: devs.filter((d) => d.code !== 45 && d.code !== 22).map((d) => ({ name: d.name || '?', problem: CODES[d.code] || L.t("error code {0}", "feilkode {0}", [d.code]), class: d.cls })),
       usb: [],
       driverFailures: ev.map((e) => ({ time: e.time, text: e.text })),
     };

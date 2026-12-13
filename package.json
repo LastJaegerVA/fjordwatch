@@ -1,7 +1,7 @@
 {
   "name": "fjordwatch",
   "productName": "Fjordwatch",
-  "version": "0.7.0",
+  "version": "0.7.6",
   "description": "Keeps watch over your PC: updates apps and drivers, finds crashes and offers safe, reversible fixes.",
   "main": "src/main.js",
   "author": "LastJaegerVA",
@@ -17,7 +17,7 @@
   "build": {
     "appId": "io.github.lastjaegerva.fjordwatch",
     "productName": "Fjordwatch",
-    "copyright": "Copyright \u00a9 2026 Jonas Olsen-Sund (LastJaegerVA)",
+    "copyright": "Copyright © 2026 Jonas Olsen-Sund (LastJaegerVA)",
     "files": [
       "src/**/*",
       "build/icon.png",
@@ -61,8 +61,11 @@
     "afterPack": "build/afterPack.js"
   },
   "devDependencies": {
+    "acorn": "^8.19.2",
+    "acorn-walk": "^8.3.5",
     "electron": "^45.6.0",
     "electron-builder": "^26.18.0",
+    "magic-string": "^0.30.21",
     "pe-library": "^2.0.3",
     "resedit": "^3.1.1"
   },

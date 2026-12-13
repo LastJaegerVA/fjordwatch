@@ -53,15 +53,15 @@ function healthScore({ overview, problems, updates }) {
   const reasons = [];
   const high = problems.filter((p) => p.severity === 'high');
   const med = problems.filter((p) => p.severity === 'medium');
-  if (high.length) { const d = Math.min(45, high.length * 15); score -= d; reasons.push(L(`${high.length} serious problem type(s) this week`, `${high.length} alvorlige problemtyper denne uken`)); }
-  if (med.length) { const d = Math.min(20, med.length * 5); score -= d; reasons.push(L(`${med.length} moderate problem type(s)`, `${med.length} moderate problemtyper`)); }
+  if (high.length) { const d = Math.min(45, high.length * 15); score -= d; reasons.push(L.t("{0} serious problem type(s) this week", "{0} alvorlige problemtyper denne uken", [high.length])); }
+  if (med.length) { const d = Math.min(20, med.length * 5); score -= d; reasons.push(L.t("{0} moderate problem type(s)", "{0} moderate problemtyper", [med.length])); }
   const pending = updates ? updates.groups.filter((g) => !g.readOnly).reduce((n, g) => n + g.items.length, 0) : 0;
-  if (pending) { score -= Math.min(10, pending); reasons.push(L(`${pending} update(s) waiting`, `${pending} oppdatering(er) venter`)); }
+  if (pending) { score -= Math.min(10, pending); reasons.push(L.t("{0} update(s) waiting", "{0} oppdatering(er) venter", [pending])); }
   if (overview) {
     if (overview.freePct < 0.1) { score -= 10; reasons.push(L('System drive almost full', 'Systemdisken er nesten full')); }
     if (overview.diskProblem) { score -= 20; reasons.push(L('A disk reports bad health', 'En disk rapporterer dårlig helse')); }
     const other = (overview.warnings || []).length - (overview.freePct < 0.1 ? 1 : 0) - (overview.diskProblem ? 1 : 0);
-    if (other > 0) { score -= Math.min(15, other * 5); reasons.push(L(`${other} warning(s) on the Overview`, `${other} advarsel(er) på Oversikt`)); }
+    if (other > 0) { score -= Math.min(15, other * 5); reasons.push(L.t("{0} warning(s) on the Overview", "{0} advarsel(er) på Oversikt", [other])); }
   }
   score = Math.max(0, Math.round(score));
   const label = score >= 90 ? L('Excellent', 'Utmerket') : score >= 75 ? L('Good', 'God') : score >= 50 ? L('Needs attention', 'Trenger oppmerksomhet') : L('Poor', 'Dårlig');
@@ -79,9 +79,9 @@ function weeklyReport({ problems, history, actions, since }) {
   const crashes = problems.filter((p) => !p.noise && p.severity !== 'info');
   const crashCount = crashes.reduce((n, p) => n + p.count, 0);
   const lines = [
-    L(`${installed.length} update(s) installed`, `${installed.length} oppdatering(er) installert`),
-    L(`${crashCount} crash/error event(s) in ${crashes.length} group(s)`, `${crashCount} krasj/feil i ${crashes.length} gruppe(r)`),
-    L(`${fixes.length} repair(s) run`, `${fixes.length} reparasjon(er) kjørt`),
+    L.t("{0} update(s) installed", "{0} oppdatering(er) installert", [installed.length]),
+    L.t("{0} crash/error event(s) in {1} group(s)", "{0} krasj/feil i {1} gruppe(r)", [crashCount, crashes.length]),
+    L.t("{0} repair(s) run", "{0} reparasjon(er) kjørt", [fixes.length]),
   ];
   return {
     since: s,

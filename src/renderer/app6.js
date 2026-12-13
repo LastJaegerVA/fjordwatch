@@ -4,7 +4,7 @@
 const MT_PRESETS = () => [
   { id: 'quick', icon: '⚡', title: t('Quick check'), when: t('One pass of every test except bit fade. A good first check right after changing memory settings.'), passes: 1, fade: 0, pct: 90 },
   { id: 'standard', icon: '🧪', title: t('Standard'), when: t('Three passes of every test, with a 2-minute bit fade. Recommended after turning on EXPO/XMP or installing new memory.'), passes: 3, fade: 2, pct: 90 },
-  { id: 'extensive', icon: '🔬', title: t('Extensive'), when: t('Everything, harder and longer than MemTest86: all 14 tests (including the 5 that MemTest86 does not have), 6 passes, a 10-minute bit fade, as much memory as Windows allows and every CPU thread.'), passes: 6, fade: 10, pct: 100, allThreads: true },
+  { id: 'extensive', icon: '🔬', title: t('Extensive'), when: t('Everything, harder and longer than MemTest86: all 14 tests (including the 5 that MemTest86 does not have), 6 passes, a 10-minute bit fade, as much memory as Windows allows and up to 16 CPU threads.'), passes: 6, fade: 10, pct: 100, allThreads: true },
   { id: 'overnight', icon: '🌙', title: t('Overnight'), when: t('Runs until you stop it, with a 10-minute bit fade each pass. Leave it 6–8 hours to catch rare errors that only show up now and then.'), passes: 0, fade: 10, pct: 90 },
   { id: 'custom', icon: '⚙️', title: t('Custom'), when: t('Pick the tests, passes and how much memory to test yourself.'), passes: 2, fade: 2, pct: 90 },
 ];
@@ -45,7 +45,7 @@ function mtChoose(p) {
   $('#mt-result').replaceChildren();
   $('#mt-preset-info').replaceChildren(h('h3', {}, `${p.icon} ${p.title}`), h('p', { class: 'muted' }, p.when));
   $('#mt-passes').value = p.passes; $('#mt-fade').value = p.fade; $('#mt-pct').value = p.pct;
-  $('#mt-threads').value = p.allThreads ? mtInfo.cpus : mtInfo.threads;
+  $('#mt-threads').value = p.allThreads ? mtInfo.maxThreads : mtInfo.threads;
   for (const x of document.querySelectorAll('#mt-tests input')) x.checked = x.value !== 'bitfade' || p.fade > 0;
   if (p.id === 'custom') $('#mt-config details').open = true;
   mtEstimate();
@@ -60,7 +60,7 @@ async function loadMemTab() {
   if (mtInfo.ram && mtInfo.ram.running) $('#mt-sys').textContent += ` · ${mtInfo.ram.running} MT/s` + (mtInfo.ram.rated && mtInfo.ram.running >= mtInfo.ram.rated * 0.97 && mtInfo.ram.rated > 4800 ? ' (EXPO/XMP)' : '');
   $('#mt-threads').value = $('#mt-threads').value || mtInfo.threads;
   if (settings.platform !== 'windows') $('#mt-config p.muted').textContent = t('Close games and browsers first: Fjordwatch can only test the memory the system is not using. The PC will not go to sleep during the test.');
-  $('#mt-threads').max = mtInfo.cpus;
+  $('#mt-threads').max = mtInfo.maxThreads;
   $('#mt-presets').replaceChildren(...MT_PRESETS().map((p) => h('button', { class: 'scen', onclick: () => mtChoose(p) }, h('span', { class: 'scen-icon' }, p.icon), h('strong', {}, p.title), h('span', { class: 'small muted' }, p.when))));
   $('#mt-tests').replaceChildren(...mtInfo.tests.map((x) => h('label', { class: 'mt-test' }, h('input', { type: 'checkbox', value: x.id, checked: true, onchange: mtEstimate }), h('span', {}, h('b', {}, x.name), x.extra ? h('span', { class: 'pill mt-extra' }, t('Not in MemTest86')) : null, h('span', { class: 'muted' }, ' — ' + x.what)))));
   for (const id of ['#mt-passes', '#mt-pct', '#mt-threads', '#mt-fade']) $(id).oninput = mtEstimate;

@@ -103,7 +103,7 @@ function collectGameCrashes(events, games, sessions = []) {
     const p = e.props || [];
     if (e.source === 'Application Error' && Number(e.id) === 1000) {
       const g = gameForPath(p[10], games) || gameForPath(p[0], games.filter((x) => p[0] && x.dir.toLowerCase().includes(p[0].replace(/\.exe$/i, '').toLowerCase())));
-      if (g) add(g, e, 'crash', p[3] ? L(`crashed in ${p[3]}`, `krasjet i ${p[3]}`) : L('crashed', 'krasjet'));
+      if (g) add(g, e, 'crash', p[3] ? L.t("crashed in {0}", "krasjet i {0}", [p[3]]) : L('crashed', 'krasjet'));
     } else if (e.source === 'Application Hang' && Number(e.id) === 1002) {
       const g = gameForPath(p[8] || p[0], games);
       if (g) add(g, e, 'hang', L('stopped responding', 'sluttet å svare'));

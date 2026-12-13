@@ -20,7 +20,7 @@ const { ps } = require('./core/run');
 
 const REPO = { owner: 'LastJaegerVA', repo: 'fjordwatch' };
 const DEFAULTS = {
-  language: '',              // '' = follow system, 'en' or 'nb'
+  language: '',              // '' = follow system, or a code from core/i18n LANGS
   watchMinutes: 30,
   updateCheckHours: 6,
   notify: true,
@@ -70,8 +70,8 @@ let gameActive = null;
 let deferred = false;
 
 function effectiveLang() {
-  if (settings.language === 'en' || settings.language === 'nb') return settings.language;
-  return /^(nb|no|nn)/i.test(app.getLocale()) ? 'nb' : 'en';
+  if (i18n.available().some((x) => x.code === settings.language)) return settings.language;
+  return i18n.fromLocale(app.getLocale());
 }
 
 function log(line) {
@@ -133,8 +133,8 @@ async function gameModeTick() {
   try { g = await core.runningGame(); } catch {}
   if (g && !gameActive) {
     gameActive = { ...g, start: new Date().toISOString() };
-    log(L(`Game mode on: ${g.name}. Checks and notifications are paused.`, `Spillmodus på: ${g.name}. Sjekker og varsler er satt på pause.`));
-    if (tray) tray.setToolTip(L(`Fjordwatch — game mode (${g.name})`, `Fjordwatch — spillmodus (${g.name})`));
+    log(L.t("Game mode on: {0}. Checks and notifications are paused.", "Spillmodus på: {0}. Sjekker og varsler er satt på pause.", [g.name]));
+    if (tray) tray.setToolTip(L.t("Fjordwatch — game mode ({0})", "Fjordwatch — spillmodus ({0})", [g.name]));
     send('gamemode', gameActive);
   } else if (!g && gameActive) {
     endGame();
@@ -142,7 +142,7 @@ async function gameModeTick() {
 }
 function endGame() {
   appendJsonl('game-sessions.jsonl', { ...gameActive, end: new Date().toISOString() });
-  log(L(`Game mode off (${gameActive.name}).`, `Spillmodus av (${gameActive.name}).`));
+  log(L.t("Game mode off ({0}).", "Spillmodus av ({0}).", [gameActive.name]));
   gameActive = null;
   if (tray) tray.setToolTip('Fjordwatch');
   send('gamemode', null);
@@ -166,8 +166,8 @@ async function tempTick() {
     if (hw.gpuFanStopped && Date.now() - (state.lastGpuFanWarn || 0) > 30 * 60e3) {
       // Always raised (own throttle), so other fan notes can never hide it.
       state.lastGpuFanWarn = Date.now(); writeJson('state.json', state);
-      log(L(`⚠ The graphics card fans read 0 RPM at ${hw.gpuFanStopped.watts} W / ${hw.gpuFanStopped.temp} °C.`, `⚠ Skjermkortviftene viser 0 RPM ved ${hw.gpuFanStopped.watts} W / ${hw.gpuFanStopped.temp} °C.`));
-      notify(L('Graphics card fans are not spinning', 'Skjermkortviftene snurrer ikke'), L(`The GPU is at ${hw.gpuFanStopped.temp} °C under load but its fans read 0 RPM. Check that nothing touches the fans (a cable or a GPU support bracket).`, `GPU-en er ${hw.gpuFanStopped.temp} °C under last, men viftene viser 0 RPM. Sjekk at ingenting berører viftene (en kabel eller en GPU-støtte).`), true, 'hardware');
+      log(L.t("⚠ The graphics card fans read 0 RPM at {0} W / {1} °C.", "⚠ Skjermkortviftene viser 0 RPM ved {0} W / {1} °C.", [hw.gpuFanStopped.watts, hw.gpuFanStopped.temp]));
+      notify(L('Graphics card fans are not spinning', 'Skjermkortviftene snurrer ikke'), L.t("The GPU is at {0} °C under load but its fans read 0 RPM. Check that nothing touches the fans (a cable or a GPU support bracket).", "GPU-en er {0} °C under last, men viftene viser 0 RPM. Sjekk at ingenting berører viftene (en kabel eller en GPU-støtte).", [hw.gpuFanStopped.temp]), true, 'hardware');
     }
     const fanWarn = hw.warnings.filter((w) => !/Fan speeds from|Viftehastigheter fra/.test(w));
     const key = fanWarn[0] || '';
@@ -192,7 +192,7 @@ async function netTick() {
     const p = await extras.probeNetwork();
     appendJsonl('net.jsonl', p);
     if (p.lost === p.of) netDown++; else {
-      if (netDown >= 4) notify(L('Internet connection is back', 'Internettforbindelsen er tilbake'), L(`It was down for about ${Math.round(netDown / 2)} minute(s).`, `Den var nede i omtrent ${Math.round(netDown / 2)} minutt(er).`));
+      if (netDown >= 4) notify(L('Internet connection is back', 'Internettforbindelsen er tilbake'), L.t("It was down for about {0} minute(s).", "Den var nede i omtrent {0} minutt(er).", [Math.round(netDown / 2)]));
       netDown = 0;
     }
   } catch {}
@@ -208,7 +208,7 @@ async function dailyTick() {
     const every = set.schedule === 'daily' ? 864e5 : set.schedule === 'weekly' ? 7 * 864e5 : 0;
     if (!every || busy || gameActive) continue;
     if (now - (set.lastRun ? Date.parse(set.lastRun) : 0) < every - 3600e3) continue;
-    try { await extras.runBackupSet(set.id, log); } catch (e) { log(L(`Backup “${set.name}” failed: `, `Sikkerhetskopi «${set.name}» feilet: `) + e.message); notify(L('Backup failed', 'Sikkerhetskopi feilet'), `${set.name}: ${e.message}`, true); }
+    try { await extras.runBackupSet(set.id, log); } catch (e) { log(L.t("Backup “{0}” failed: ", "Sikkerhetskopi «{0}» feilet: ", [set.name]) + e.message); notify(L('Backup failed', 'Sikkerhetskopi feilet'), `${set.name}: ${e.message}`, true); }
   }
   if (settings.speedTestDaily && now - (state.lastSpeed || 0) > 23 * 3600e3 && !gameActive) {
     try { await extras.speedTest(); state.lastSpeed = now; writeJson('state.json', state); } catch {}
@@ -219,14 +219,71 @@ async function dailyTick() {
 
 // ---------- remote status page ----------
 
-let lastUpdateCount = null;
+let lastUpdateCount = null, lastUpdates = null;
 async function remoteStatus() {
   const [health, probs, sensors] = await Promise.all([
     core.health().catch(() => null),
     core.scanProblems(2).then((r) => r.problems.filter((p) => !p.noise && p.severity !== 'info').slice(0, 10).map((p) => ({ title: p.title, severity: p.severity, count: p.count, last: p.last }))).catch(() => []),
     extras.readSensors().catch(() => ({ temps: [] })),
   ]);
-  return { host: os.hostname(), version: app.getVersion(), time: new Date().toISOString(), health, problems: probs, temps: sensors.temps.slice(0, 6), updates: lastUpdateCount, game: gameActive ? gameActive.name : null };
+  return { host: os.hostname(), version: app.getVersion(), time: new Date().toISOString(), health, problems: probs, temps: sensors.temps.slice(0, 8), updates: lastUpdateCount, game: gameActive ? gameActive.name : null, tests: remoteTests() };
+}
+
+// The other pages of the remote view. Slow ones are cached for a short while.
+const remoteCache = new Map();
+async function cached(key, ms, fn) {
+  const c = remoteCache.get(key);
+  if (c && Date.now() - c.t < ms) return c.v;
+  const v = await fn();
+  remoteCache.set(key, { t: Date.now(), v });
+  return v;
+}
+const stepTitle = (inc, id) => { const st = (inc.steps || []).find((x) => x.id === id); return st ? st.title || (st.fixId ? st.fixId : id) : id; };
+async function remoteSection(name) {
+  switch (name) {
+    case 'tests': return {
+      live: remoteTests(true),
+      memHistory: readJsonl('memtest.jsonl', 200).slice(-15).reverse(),
+      stressHistory: readActions().filter((a) => a.type === 'stress').slice(-15).reverse(),
+    };
+    case 'problems': return cached('problems', 60e3, async () => ({ problems: (await core.scanProblems(7)).problems.filter((p) => !p.noise).sort((a, b) => Date.parse(b.last) - Date.parse(a.last)).slice(0, 40).map((p) => ({ title: p.title, severity: p.severity, count: p.count, last: p.last, explanation: p.explanation, advice: p.advice, known: (p.known || []).map((k) => ({ title: k.title, text: k.text })), sample: p.sample })) }));
+    case 'crashes': return { crashes: crashassist.listIncidents(incidents).map((c) => ({ title: c.title, severity: c.severity, status: c.status, count: c.count, last: c.last, explanation: c.explanation, daysQuiet: c.daysQuiet, quietGoal: c.quietGoal, nextTitle: c.next ? stepTitle(c, c.next) : null, tried: (c.tried || []).map((x) => ({ title: stepTitle(c, x.step), at: x.at, result: x.result })) })) };
+    case 'advice': return cached('advice', 60e3, async () => { const a = lastAdvice || await adviceCheck(); return { findings: a.findings.map((f) => ({ title: f.title, detail: f.detail, steps: f.steps, impact: f.impact, evidence: f.evidence, dismissed: f.dismissed })), applied: (a.applied || []).map((x) => ({ id: x.id, title: x.title })) }; });
+    case 'hardware': return cached('hardware', 8e3, async () => {
+      const [overview, sensors, wear] = await Promise.all([cached('overview', 120e3, () => core.getOverview()).catch(() => ({})), extras.readSensors().catch(() => ({})), cached('wear', 300e3, () => core.diskWearStatus()).catch(() => [])]);
+      return { overview, sensors, wear };
+    });
+    case 'updates': return { updates: lastUpdates ? lastUpdates.list : null, checked: lastUpdates ? lastUpdates.time : null };
+    case 'log': { try { return { log: fs.readFileSync(file('activity.log'), 'utf8').split('\n').slice(-250).join('\n') }; } catch { return { log: '' }; } }
+    case 'settings': return { settings };
+    default: return {};
+  }
+}
+
+// Stress test and memory test, short enough for a phone screen.
+function remoteTests(full) {
+  const out = {};
+  if (test) {
+    const ts = testStatus();
+    const cur = ts.current || {};
+    const r = ts.result;
+    out.stress = {
+      running: !!ts.running, scenario: ts.scenario, stage: ts.stage + 1, stages: ts.stages.length,
+      parts: ['cpu', 'ram', 'gpu'].filter((k) => cur[k]).map((k) => k.toUpperCase()),
+      elapsed: ts.elapsed, total: ts.total,
+      errors: { cpu: (test.totals || {}).cpuErrors || 0, ram: (test.totals || {}).ramErrors || 0, gpu: (test.totals || {}).gpuErrors || 0 },
+      result: r ? { passed: r.passed, reason: r.reason, minutes: r.minutes, system: (r.systemErrors || []).length } : null,
+    };
+  }
+  const m = memRunner.status();
+  if (m.running) {
+    const names = memtest.TEST_INFO();
+    out.mem = { running: true, progress: m.progress, eta: m.eta, elapsed: m.elapsed, errors: m.errors, gb: m.allocated / 2 ** 30, gbPerSec: m.gbPerSec, pass: m.pass, passes: m.passes, test: m.test ? (names[m.test] || {}).name || m.test : '', allocating: m.allocating };
+    if (full) out.mem.byTest = Object.fromEntries(Object.entries(m.byTest || {}).map(([k, n]) => [(names[k] || {}).name || k, n]));
+  } else if (memLast) {
+    out.mem = { running: false, title: memLast.diag ? memLast.diag.title : '', errors: memLast.errors, gb: memLast.bytes / 2 ** 30, passes: memLast.passes, time: memLast.time, failed: memLast.reason === 'crash' };
+  }
+  return out;
 }
 
 async function applyRemote() {
@@ -234,8 +291,8 @@ async function applyRemote() {
   if (!settings.remoteEnabled) return { running: false };
   if (!settings.remoteToken) { settings.remoteToken = remote.newToken(); writeJson('settings.json', settings); }
   try {
-    const r = await remote.start({ port: settings.remotePort || 47800, token: settings.remoteToken, getStatus: remoteStatus, getGuideHtml: () => extras.bootGuideHtml(), lang: () => i18n.getLang() });
-    log(L(`Remote status page is on (port ${r.port}).`, `Fjernstatussiden er på (port ${r.port}).`));
+    const r = await remote.start({ port: settings.remotePort || 47800, token: settings.remoteToken, getStatus: remoteStatus, getSection: remoteSection, getGuideHtml: () => extras.bootGuideHtml(), lang: () => i18n.getLang() });
+    log(L.t("Remote status page is on (port {0}).", "Fjernstatussiden er på (port {0}).", [r.port]));
     return { running: true, ...r };
   } catch (e) {
     log('Remote page failed: ' + e.message);
@@ -356,7 +413,7 @@ function gpuStressStop() {
 const stressRunner = new StressRunner();
 
 // ---------- memory test ----------
-const memRunner = new memtest.MemTestRunner();
+const memRunner = new memtest.MemTestPool();
 let memBlocker = null, memLast = null;
 
 async function memNow() {
@@ -368,8 +425,8 @@ async function memInfo() {
   if (!lastAdvice && !core.demo) adviceCheck().catch(() => {});
   return {
     totalGB: mem.total / 2 ** 30, freeGB: mem.free / 2 ** 30, commitGB: Number.isFinite(mem.commit) ? mem.commit / 2 ** 30 : null,
-    testableGB: memtest.budget(mem, 100) / 2 ** 30, threads: memtest.defaultThreads(), cpus: os.cpus().length,
-    speed: state.memtestSpeed || null, ram: lastAdvice ? lastAdvice.ram : null,
+    testableGB: memtest.budget(mem, 100) / 2 ** 30, threads: memtest.defaultThreads(), cpus: os.cpus().length, maxThreads: Math.min(os.cpus().length, memtest.MAX_THREADS),
+    speed: state.memtestSpeedV === 2 ? state.memtestSpeed : null, ram: lastAdvice ? lastAdvice.ram : null,
     tests: memtest.TESTS.map((t) => ({ ...t, ...memtest.TEST_INFO()[t.id] })), last: memLast,
   };
 }
@@ -380,9 +437,10 @@ async function memStart(opts) {
   const o = { tests: Array.isArray(opts.tests) ? opts.tests.map(String) : memtest.TEST_IDS, passes: Math.max(0, Math.min(1000, Number(opts.passes) || 0)), pct: Math.max(10, Math.min(100, Number(opts.pct) || 90)), threads: Number(opts.threads) || 0, bitFadeSec: Math.max(0, Math.min(5400, Number(opts.bitFadeSec) || 0)), preset: String(opts.preset || 'custom').slice(0, 20) };
   if (core.demo) o.bytes = 256 * 2 ** 20;
   memRunner.onFinish = (r) => memFinish(r, o).catch((e) => log('Memory test: ' + e.message));
+  memRunner.onRetry = (x) => log(L.t('Memory test: a thread ran out of working memory ({0}). Starting again with {1} instead of {2} threads.', 'Minnetest: en tråd gikk tom for arbeidsminne ({0}). Starter på nytt med {1} i stedet for {2} tråder.', [x.message, x.to, x.from]));
   const st = await memRunner.start(o, mem);
   try { memBlocker = powerSaveBlocker.start('prevent-app-suspension'); } catch {}
-  log(L(`Memory test started (${o.preset}): ${(st.planned / 2 ** 30).toFixed(1)} GB on ${st.threads} threads, ${o.passes || '∞'} pass(es).`, `Minnetest startet (${o.preset}): ${(st.planned / 2 ** 30).toFixed(1)} GB på ${st.threads} tråder, ${o.passes || '∞'} runde(r).`));
+  log(L.t("Memory test started ({0}): {1} GB on {2} threads, {3} pass(es).", "Minnetest startet ({0}): {1} GB på {2} tråder, {3} runde(r).", [o.preset, (st.planned / 2 ** 30).toFixed(1), st.threads, o.passes || '∞']));
   memLast = null;
   return st;
 }
@@ -390,11 +448,18 @@ async function memStart(opts) {
 async function memFinish(r, o) {
   if (memBlocker != null) { try { powerSaveBlocker.stop(memBlocker); } catch {} memBlocker = null; }
   const diag = memtest.diagnose({ errors: r.errors, lanes: r.lanes, byTest: r.byTest, bytesTested: r.allocated, passes: r.passesDone, totalBytes: r.memTotal, ram: lastAdvice ? lastAdvice.ram : null });
-  if (r.crash) { diag.verdict = 'failed'; diag.title = L('The memory test stopped with an error', 'Minnetesten stoppet med en feil'); diag.text = r.crash; }
-  memLast = { time: new Date().toISOString(), preset: o.preset, reason: r.reason, elapsed: r.elapsed, bytes: r.allocated, memTotal: r.memTotal, threads: r.threads, passes: r.passesDone, errors: r.errors, byTest: r.byTest, lanes: r.lanes, errs: r.errs.slice(0, 30), gbPerSec: r.gbPerSec, allocError: r.allocError, ram: lastAdvice ? lastAdvice.ram : null, diag };
+  if (r.crash) {
+    diag.verdict = 'failed'; diag.title = L('The memory test stopped with an error', 'Minnetesten stoppet med en feil'); diag.text = r.crash;
+    // A thread that stops by itself says nothing about the memory, so leave out the memory verdict.
+    diag.advice = [
+      L('This is a problem in the test program, not a sign of faulty memory.', 'Dette er et problem i testprogrammet, ikke et tegn på feil i minnet.'),
+      L('Try again with fewer threads or a lower share of memory (choose Custom).', 'Prøv igjen med færre tråder eller en lavere andel av minnet (velg Egendefinert).'),
+    ];
+  }
+  memLast = { time: new Date().toISOString(), preset: o.preset, reason: r.reason, elapsed: r.elapsed, bytes: r.allocated, memTotal: r.memTotal, threads: r.threads, passes: r.passesDone, errors: r.errors, byTest: r.byTest, lanes: r.lanes, errs: r.errs.slice(0, 30), gbPerSec: r.gbPerSec, allocError: r.allocError, ram: lastAdvice ? lastAdvice.ram : null, diag, retries: r.retries || 0, retryNote: r.retryNote || null, heapAtCrash: r.heapAtCrash || null };
   appendJsonl('memtest.jsonl', memLast);
-  if (r.elapsed > 60 && r.gbPerSec > 0) { state.memtestSpeed = r.gbPerSec * 2 ** 30; writeJson('state.json', state); }
-  log((r.errors ? '✖ ' : '✔ ') + L(`Memory test: ${diag.title}. ${(r.allocated / 2 ** 30).toFixed(1)} GB, ${r.passesDone} pass(es), ${Math.round(r.elapsed / 60)} min.`, `Minnetest: ${diag.title}. ${(r.allocated / 2 ** 30).toFixed(1)} GB, ${r.passesDone} runde(r), ${Math.round(r.elapsed / 60)} min.`));
+  if (r.elapsed > 60 && r.gbPerSec > 0) { state.memtestSpeed = r.gbPerSec * 2 ** 30; state.memtestSpeedV = 2; writeJson('state.json', state); }
+  log((r.errors || r.crash ? '✖ ' : '✔ ') + L.t("Memory test: {0}. {1} GB, {2} pass(es), {3} min.", "Minnetest: {0}. {1} GB, {2} runde(r), {3} min.", [diag.title, (r.allocated / 2 ** 30).toFixed(1), r.passesDone, Math.round(r.elapsed / 60)]));
   recordAction({ type: 'test', title: L('Memory test: ', 'Minnetest: ') + diag.title, ok: !r.errors && r.passesDone > 0 });
   if (r.reason !== 'stopped' || r.errors) notify(diag.title, diag.text.slice(0, 140), !!r.errors, 'memtest');
   send('memtest-done', memLast);
@@ -415,7 +480,7 @@ async function testStart(cfg) {
     totals: { cpuErrors: 0, ramErrors: 0, gpuErrors: 0, ramVerified: 0, gpuFrames: 0 }, result: null, gpuInfo: null,
   };
   await core.startStress();
-  log(L(`Stress test started (${test.scenario}, ${stages.length} stage(s), ${stages.reduce((n, x) => n + x.minutes, 0)} min).`, `Stresstest startet (${test.scenario}, ${stages.length} trinn, ${stages.reduce((n, x) => n + x.minutes, 0)} min).`));
+  log(L.t("Stress test started ({0}, {1} stage(s), {2} min).", "Stresstest startet ({0}, {1} trinn, {2} min).", [test.scenario, stages.length, stages.reduce((n, x) => n + x.minutes, 0)]));
   await startStage();
   test.timer = setInterval(() => testTick().catch((e) => log('Stress test: ' + e.message)), 2000);
   return testStatus();
@@ -471,7 +536,7 @@ async function testTick() {
     // with an "incomplete" result when none could be reserved at all.
     if (s.ram.allocError && !test.ramNoted) {
       test.ramNoted = true;
-      log(L(`Stress test: the RAM part could only reserve ${(s.ram.allocated / 1073741824).toFixed(1)} of ${(s.ram.bytes / 1073741824).toFixed(1)} GB (${s.ram.allocError}).`, `Stresstest: RAM-delen fikk bare reservert ${(s.ram.allocated / 1073741824).toFixed(1)} av ${(s.ram.bytes / 1073741824).toFixed(1)} GB (${s.ram.allocError}).`));
+      log(L.t("Stress test: the RAM part could only reserve {0} of {1} GB ({2}).", "Stresstest: RAM-delen fikk bare reservert {0} av {1} GB ({2}).", [(s.ram.allocated / 1073741824).toFixed(1), (s.ram.bytes / 1073741824).toFixed(1), s.ram.allocError]));
     }
     if (s.ram.failed) return testFinish('done');
   }
@@ -481,7 +546,7 @@ async function testTick() {
       // Carry errors over between stages.
       test.carry = { cpu: test.totals.cpuErrors, ram: test.totals.ramErrors, gpu: test.totals.gpuErrors };
       test.stage++;
-      log(L(`Stress test: stage ${test.stage + 1} of ${test.stages.length}.`, `Stresstest: trinn ${test.stage + 1} av ${test.stages.length}.`));
+      log(L.t("Stress test: stage {0} of {1}.", "Stresstest: trinn {0} av {1}.", [test.stage + 1, test.stages.length]));
       await startStage();
     } else return testFinish('done');
   }
@@ -514,9 +579,9 @@ async function testFinish(reason, detail) {
     max: mon.max,
   };
   const title = passed ? L('Stress test passed', 'Stresstest bestått') : reason === 'stopped' ? L('Stress test stopped', 'Stresstest stoppet') : L('Stress test found problems', 'Stresstesten fant problemer');
-  log(`${title}: CPU ${t.cpuErrors}, RAM ${t.ramErrors}, GPU ${t.gpuErrors} ${L('calculation errors', 'regnefeil')}, ${sysErrors.length} ${L('system errors', 'systemfeil')}${reason === 'heat' ? ` — ${detail.name} ${detail.value} °C` : reason === 'fan' ? L(` — the graphics card fans read 0 RPM at ${detail.watts} W / ${detail.temp} °C`, ` — skjermkortviftene viste 0 RPM ved ${detail.watts} W / ${detail.temp} °C`) : ''}`);
+  log(`${title}: CPU ${t.cpuErrors}, RAM ${t.ramErrors}, GPU ${t.gpuErrors} ${L('calculation errors', 'regnefeil')}, ${sysErrors.length} ${L('system errors', 'systemfeil')}${reason === 'heat' ? ` — ${detail.name} ${detail.value} °C` : reason === 'fan' ? L.t(" — the graphics card fans read 0 RPM at {0} W / {1} °C", " — skjermkortviftene viste 0 RPM ved {0} W / {1} °C", [detail.watts, detail.temp]) : ''}`);
   recordAction({ type: 'stress', title: `${title} (${test.scenario}, ${test.result.minutes} min)`, ok: passed });
-  if (reason !== 'stopped') notify(title, passed ? L('No errors found.', 'Ingen feil funnet.') : reason === 'heat' ? L(`Stopped: ${detail.name} reached ${detail.value} °C.`, `Stoppet: ${detail.name} nådde ${detail.value} °C.`) : reason === 'fan' ? L('Stopped: the graphics card fans are not spinning. Check that nothing touches them.', 'Stoppet: skjermkortviftene snurrer ikke. Sjekk at ingenting berører dem.') : L('Open Fjordwatch for details.', 'Åpne Fjordwatch for detaljer.'), !passed);
+  if (reason !== 'stopped') notify(title, passed ? L('No errors found.', 'Ingen feil funnet.') : reason === 'heat' ? L.t("Stopped: {0} reached {1} °C.", "Stoppet: {0} nådde {1} °C.", [detail.name, detail.value]) : reason === 'fan' ? L('Stopped: the graphics card fans are not spinning. Check that nothing touches them.', 'Stoppet: skjermkortviftene snurrer ikke. Sjekk at ingenting berører dem.') : L('Open Fjordwatch for details.', 'Åpne Fjordwatch for detaljer.'), !passed, 'stress');
   return testStatus();
 }
 
@@ -574,7 +639,9 @@ function notify(title, body, important = false, tab) {
     n.on('click', () => showWindow(tab));
     n.show();
   }
-  if ((settings.ntfyUrl || settings.discordWebhook) && (important || settings.pushLevel === 'all')) {
+  // The end of a stress or memory test always goes to the phone: you started it and are waiting for it.
+  const testDone = tab === 'memtest' || tab === 'stress';
+  if ((settings.ntfyUrl || settings.discordWebhook) && (important || testDone || settings.pushLevel === 'all')) {
     push.send((u, o) => net.fetch(u, o), settings, { title, body, priority: important ? 'high' : 'default', host: os.hostname() })
       .then((r) => { if (r.failed.length) log('Phone notification failed: ' + r.failed.join(', ')); }).catch(() => {});
   }
@@ -634,14 +701,14 @@ async function watchProblems(manual) {
     await updateCases(problems, false).catch((e) => log('Crash assistant: ' + e.message));
     if (fresh.length) {
       const top = fresh[0];
-      notify(fresh.length === 1 ? top.title : L(`${fresh.length} new problems found`, `${fresh.length} nye problemer funnet`), fresh.length === 1 ? top.explanation.slice(0, 120) : fresh.map((p) => p.title).slice(0, 3).join(', '), fresh.some((p) => p.severity === 'high'), fresh.some(crashassist.isCrash) ? 'crashes' : 'problems');
+      notify(fresh.length === 1 ? top.title : L.t("{0} new problems found", "{0} nye problemer funnet", [fresh.length]), fresh.length === 1 ? top.explanation.slice(0, 120) : fresh.map((p) => p.title).slice(0, 3).join(', '), fresh.some((p) => p.severity === 'high'), fresh.some(crashassist.isCrash) ? 'crashes' : 'problems');
       log(L('Watch: new problem(s): ', 'Overvåking: nye problemer: ') + fresh.map((p) => p.title).join('; '));
       send('problems-changed');
       if (fresh.some((p) => p.severity === 'high')) {
         try {
           const tl = await core.timeline(4);
           const s = tl.suspects.find((x) => x.rollback);
-          if (s) setTimeout(() => notify(L('Crashes started after an update', 'Krasj startet etter en oppdatering'), L(`“${s.crash}” began after recent changes. Open the Timeline to undo them.`, `«${s.crash}» startet etter nylige endringer. Åpne Tidslinjen for å angre dem.`), true), 4000);
+          if (s) setTimeout(() => notify(L('Crashes started after an update', 'Krasj startet etter en oppdatering'), L.t("“{0}” began after recent changes. Open the Timeline to undo them.", "«{0}» startet etter nylige endringer. Åpne Tidslinjen for å angre dem.", [s.crash]), true), 4000);
         } catch {}
       }
     } else if (manual) {
@@ -670,13 +737,13 @@ async function updateCases(problems, silent) {
     if (ev.type === 'recurred') {
       const tried = inc.steps.find((s) => s.id === ev.step);
       const next = crashassist.nextStep(inc);
-      log(L(`Crash assistant: “${inc.title}” came back after “${stepTitle(tried)}”.`, `Krasjassistent: «${inc.title}» kom tilbake etter «${stepTitle(tried)}».`));
-      notify(L('The crash came back', 'Krasjet kom tilbake'), L(`“${inc.title}” happened again, so “${stepTitle(tried)}” did not fix it.`, `«${inc.title}» skjedde igjen, så «${stepTitle(tried)}» løste det ikke.`) + (next ? L(` Next step: ${stepTitle(next)}.`, ` Neste steg: ${stepTitle(next)}.`) : ''), true, 'crashes');
+      log(L.t("Crash assistant: “{0}” came back after “{1}”.", "Krasjassistent: «{0}» kom tilbake etter «{1}».", [inc.title, stepTitle(tried)]));
+      notify(L('The crash came back', 'Krasjet kom tilbake'), L.t("“{0}” happened again, so “{1}” did not fix it.", "«{0}» skjedde igjen, så «{1}» løste det ikke.", [inc.title, stepTitle(tried)]) + (next ? L.t(" Next step: {0}.", " Neste steg: {0}.", [stepTitle(next)]) : ''), true, 'crashes');
     } else if (ev.type === 'resolved' && inc.how === 'fix') {
       const helped = inc.tried.filter((t) => t.result === 'helped').slice(-1)[0];
       const s = helped && inc.steps.find((x) => x.id === helped.step);
-      log(L(`Crash assistant: “${inc.title}” is solved.`, `Krasjassistent: «${inc.title}» er løst.`));
-      notify(L('Crash solved', 'Krasj løst'), L(`“${inc.title}” has not happened for ${crashassist.QUIET_DAYS} days${s ? ` since “${stepTitle(s)}”` : ''}.`, `«${inc.title}» har ikke skjedd på ${crashassist.QUIET_DAYS} dager${s ? ` etter «${stepTitle(s)}»` : ''}.`), false, 'crashes');
+      log(L.t("Crash assistant: “{0}” is solved.", "Krasjassistent: «{0}» er løst.", [inc.title]));
+      notify(L('Crash solved', 'Krasj løst'), L.t("“{0}” has not happened for {1} days{2}.", "«{0}» har ikke skjedd på {1} dager{3}.", [inc.title, crashassist.QUIET_DAYS, s ? ` since “${stepTitle(s)}”` : '', s ? ` etter «${stepTitle(s)}»` : '']), false, 'crashes');
     } else if (ev.type === 'reopened') {
       notify(L('A solved crash is back', 'Et løst krasj er tilbake'), inc.title, true, 'crashes');
     }
@@ -708,7 +775,7 @@ async function adviceTick() {
     state.adviceSeen = [...new Set([...seen, ...r.findings.map((f) => f.id)])].slice(-200);
     writeJson('state.json', state);
     send('advice-changed', r.findings.filter((f) => !f.dismissed).length);
-    if (fresh.length) notify(fresh.length === 1 ? fresh[0].title : L(`${fresh.length} new ways to speed up your PC`, `${fresh.length} nye måter å gjøre PC-en raskere på`), fresh.length === 1 ? fresh[0].detail.slice(0, 140) : fresh.map((f) => f.title).slice(0, 3).join(' · '), false, 'optimise');
+    if (fresh.length) notify(fresh.length === 1 ? fresh[0].title : L.t("{0} new ways to speed up your PC", "{0} nye måter å gjøre PC-en raskere på", [fresh.length]), fresh.length === 1 ? fresh[0].detail.slice(0, 140) : fresh.map((f) => f.title).slice(0, 3).join(' · '), false, 'optimise');
   } catch (e) { log('Performance advisor: ' + e.message); }
 }
 
@@ -721,9 +788,9 @@ async function applyAdvice(id) {
     applied[id] = { tweak: f.tweak, title: f.title, at: new Date().toISOString() };
     writeJson('tweaks.json', applied);
     recordAction({ type: 'fix', title: L('Performance: ', 'Ytelse: ') + f.title, ok: true });
-    log(L(`✔ Changed: ${f.title}`, `✔ Endret: ${f.title}`));
+    log(L.t("✔ Changed: {0}", "✔ Endret: {0}", [f.title]));
     lastAdvice = { ...lastAdvice, findings: lastAdvice.findings.filter((x) => x.id !== id), applied: Object.entries(applied).map(([k, a]) => ({ id: k, ...a })) };
-  } else log(L(`⚠ Could not change “${f.title}”: `, `⚠ Kunne ikke endre «${f.title}»: `) + (r.stderr || r.code));
+  } else log(L.t("⚠ Could not change “{0}”: ", "⚠ Kunne ikke endre «{0}»: ", [f.title]) + (r.stderr || r.code));
   return { code: r.code, advice: lastAdvice };
 }
 
@@ -765,7 +832,7 @@ async function checkUpdates(manual) {
   try {
     const u = await core.listUpdates();
     const count = u.groups.reduce((n, g) => n + g.items.length, 0);
-    lastUpdateCount = count;
+    lastUpdateCount = count; lastUpdates = { list: u, time: new Date().toISOString() };
     state.lastUpdateCheck = Date.now();
     writeJson('state.json', state);
     if (settings.autoUpdateApps && u.groups.some((g) => g.kind === 'app' && g.items.length)) {
@@ -775,7 +842,7 @@ async function checkUpdates(manual) {
       if (r.aborted) notify(L('Automatic update skipped', 'Automatisk oppdatering hoppet over'), L('Could not create a restore point, so nothing was changed.', 'Klarte ikke å lage gjenopprettingspunkt, så ingenting ble endret.'));
       else notify(L('Apps updated', 'Apper oppdatert'), L('Fjordwatch installed available app updates.', 'Fjordwatch installerte tilgjengelige appoppdateringer.'));
     } else if (count) {
-      notify(L(`${count} update(s) available`, `${count} oppdatering(er) tilgjengelig`), u.groups.filter((g) => g.items.length).map((g) => `${g.items.length} ${g.kind}`).join(', '));
+      notify(L.t("{0} update(s) available", "{0} oppdatering(er) tilgjengelig", [count]), u.groups.filter((g) => g.items.length).map((g) => `${g.items.length} ${g.kind}`).join(', '));
     } else if (manual) {
       notify(L('Everything is up to date', 'Alt er oppdatert'), L('No updates found.', 'Fant ingen oppdateringer.'));
     }
@@ -816,7 +883,7 @@ async function checkSelfUpdate(manual) {
       if (!autoUpdater) {
         autoUpdater = require('electron-updater').autoUpdater;
         autoUpdater.autoDownload = false;
-        autoUpdater.on('update-available', (i) => { setSelfUpdate({ state: 'available', version: i.version }); notify(L('Fjordwatch update available', 'Oppdatering av Fjordwatch tilgjengelig'), L(`Version ${i.version} is ready to download.`, `Versjon ${i.version} er klar til nedlasting.`)); });
+        autoUpdater.on('update-available', (i) => { setSelfUpdate({ state: 'available', version: i.version }); notify(L('Fjordwatch update available', 'Oppdatering av Fjordwatch tilgjengelig'), L.t("Version {0} is ready to download.", "Versjon {0} er klar til nedlasting.", [i.version])); });
         autoUpdater.on('update-not-available', () => setSelfUpdate({ state: 'current', version: app.getVersion() }));
         autoUpdater.on('download-progress', (p) => setSelfUpdate({ ...selfUpdate, state: 'downloading', percent: Math.round(p.percent) }));
         autoUpdater.on('update-downloaded', (i) => setSelfUpdate({ state: 'ready', version: i.version }));
@@ -830,7 +897,7 @@ async function checkSelfUpdate(manual) {
     const latest = String(rel.tag_name || '').replace(/^v/, '');
     const newer = latest && latest.localeCompare(app.getVersion(), undefined, { numeric: true }) > 0;
     setSelfUpdate(newer ? { state: 'available-manual', version: latest, url: rel.html_url } : { state: 'current', version: app.getVersion() });
-    if (newer) notify(L('Fjordwatch update available', 'Oppdatering av Fjordwatch tilgjengelig'), L(`Version ${latest} is out.`, `Versjon ${latest} er ute.`));
+    if (newer) notify(L('Fjordwatch update available', 'Oppdatering av Fjordwatch tilgjengelig'), L.t("Version {0} is out.", "Versjon {0} er ute.", [latest]));
   } catch (e) {
     setSelfUpdate({ state: 'error', error: String(e.message || e).slice(0, 200) });
   }
@@ -900,7 +967,7 @@ function registerIpc() {
     incidents[key] = crashassist.markTried(inc, String(step), { note: note ? String(note).slice(0, 200) : undefined });
     writeJson('incidents.json', incidents);
     const s = inc.steps.find((x) => x.id === step);
-    log(L(`Crash assistant: tried “${stepTitle(s)}” for “${inc.title}”. Watching for ${crashassist.QUIET_DAYS} days.`, `Krasjassistent: prøvde «${stepTitle(s)}» for «${inc.title}». Følger med i ${crashassist.QUIET_DAYS} dager.`));
+    log(L.t("Crash assistant: tried “{0}” for “{1}”. Watching for {2} days.", "Krasjassistent: prøvde «{0}» for «{1}». Følger med i {2} dager.", [stepTitle(s), inc.title, crashassist.QUIET_DAYS]));
     return crashassist.listIncidents(incidents);
   });
   h('crashes:skip', (key, step) => { const inc = incidents[String(key)]; if (!inc) throw new Error('Unknown case'); incidents[key] = crashassist.skipStep(inc, String(step)); writeJson('incidents.json', incidents); return crashassist.listIncidents(incidents); });
@@ -916,7 +983,7 @@ function registerIpc() {
     const applied = readJson('tweaks.json', {});
     const a = applied[String(id)]; if (!a) throw new Error('Nothing to undo');
     const r = core.demo ? { code: 0 } : await advisor.setTweak(a.tweak, true);
-    if (r.code === 0) { delete applied[id]; writeJson('tweaks.json', applied); recordAction({ type: 'fix', title: L('Undid: ', 'Angret: ') + a.title, ok: true }); log(L(`↩ Undid: ${a.title}`, `↩ Angret: ${a.title}`)); }
+    if (r.code === 0) { delete applied[id]; writeJson('tweaks.json', applied); recordAction({ type: 'fix', title: L('Undid: ', 'Angret: ') + a.title, ok: true }); log(L.t("↩ Undid: {0}", "↩ Angret: {0}", [a.title])); }
     lastAdvice = null;
     return { code: r.code, advice: await adviceCheck().catch(() => null) };
   }));
@@ -1081,9 +1148,14 @@ function registerIpc() {
 
   // remote status page + other PCs
   h('remote:status', async () => {
-    const urls = remote.running() ? remote.lanAddresses().map((a) => `http://${a}:${settings.remotePort}/?token=${settings.remoteToken}`) : [];
-    const qr = urls[0] ? await require('qrcode').toDataURL(urls[0], { margin: 1, width: 220 }) : null;
-    return { running: remote.running(), urls, qr };
+    const addrs = remote.running() ? remote.lanAddresses() : [];
+    const mk = (a) => `http://${a}:${settings.remotePort || 47800}/?token=${settings.remoteToken}`;
+    const ts = addrs.filter(remote.isTailscale).map(mk);
+    const urls = addrs.filter((a) => !remote.isTailscale(a)).map(mk);
+    // The Tailscale address works both at home and away, so the QR code uses it when there is one.
+    const best = ts[0] || urls[0];
+    const qr = best ? await require('qrcode').toDataURL(best, { margin: 1, width: 220 }) : null;
+    return { running: remote.running(), urls, tailscale: ts, qr, qrIsTailscale: !!ts[0] };
   });
   h('remote:newToken', async () => { settings.remoteToken = remote.newToken(); writeJson('settings.json', settings); await applyRemote(); return true; });
   h('pcs:list', async () => {
@@ -1120,7 +1192,8 @@ function registerIpc() {
   h('plugins:example', () => { const p = extras.writeExamplePlugin(); remember([path.dirname(p)]); return path.dirname(p); });
   h('plugins:folder', () => { fs.mkdirSync(extras.pluginDir(), { recursive: true }); return shell.openPath(extras.pluginDir()); });
 
-  h('settings:get', () => ({ ...settings, platform: core.platform, lang: effectiveLang(), version: app.getVersion(), demo: core.demo, selfUpdate, setupShown: state.setupShown, gameActive }));
+  h('i18n:dict', (code) => (i18n.CODES.includes(code) && code !== 'en' && code !== 'nb' ? i18n.loadDict(code) : null));
+  h('settings:get', () => ({ ...settings, platform: core.platform, lang: effectiveLang(), langs: i18n.available(), version: app.getVersion(), demo: core.demo, selfUpdate, setupShown: state.setupShown, gameActive }));
   h('settings:set', (s) => {
     const next = { ...settings };
     for (const k of Object.keys(DEFAULTS)) if (s && k in s && typeof s[k] === typeof DEFAULTS[k] && !Array.isArray(DEFAULTS[k]) && k !== 'remoteToken') next[k] = s[k];
@@ -1192,6 +1265,7 @@ if (!app.requestSingleInstanceLock()) {
     setTimeout(() => gameModeTick(), 5 * 1000);
     setTimeout(() => tempTick(), 10 * 1000);
     incidents = readJson('incidents.json', {});
+    { const lastMem = readJsonl('memtest.jsonl', 50).slice(-1)[0]; if (lastMem) memLast = lastMem; }
     if (!core.demo) crashWatcher = crashassist.startWatcher({ platform: core.platform, onHit: () => watchProblems(false), psRun: async (s) => (await ps(s, { timeout: 30000 })).stdout });
     setTimeout(() => adviceTick(), 3 * 60 * 1000);
   });

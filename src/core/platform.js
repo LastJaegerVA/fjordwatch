@@ -23,7 +23,7 @@ let io = {
 async function withSnapshot(label, settings, log, opts, action) {
   if (opts && opts.snapshot === false) return action();
   const rp = await backend.createRestorePoint(label, log);
-  if (rp.ok) io.recordAction({ type: 'restore', title: L(`Restore point: ${label}`, `Gjenopprettingspunkt: ${label}`), ok: true, id: rp.id || null });
+  if (rp.ok) io.recordAction({ type: 'restore', title: L.t("Restore point: {0}", "Gjenopprettingspunkt: {0}", [label]), ok: true, id: rp.id || null });
   if (!rp.ok) {
     if (rp.missingTool && settings.allowWithoutSnapshot) {
       log(L('⚠ Continuing without a snapshot because you allowed it in Settings.', '⚠ Fortsetter uten øyeblikksbilde fordi du har tillatt det i Innstillinger.'));
@@ -84,7 +84,7 @@ module.exports = {
   async installUpdates(keys, settings, log, onProgress = () => {}) {
     if (!keys.length) return { results: [] };
     onProgress({ phase: 'snapshot', label: L('Making a restore point…', 'Lager gjenopprettingspunkt…') });
-    const res = await withSnapshot(L(`before ${keys.length} update(s)`, `før ${keys.length} oppdatering(er)`), settings, log, {}, () => backend.installUpdates(keys, log, onProgress));
+    const res = await withSnapshot(L.t("before {0} update(s)", "før {0} oppdatering(er)", [keys.length]), settings, log, {}, () => backend.installUpdates(keys, log, onProgress));
     if (res.aborted) return res;
     for (const r of res) io.recordAction({ type: 'update', title: r.title || r.id, ok: r.ok });
     return { results: res };
@@ -128,8 +128,8 @@ module.exports = {
   clearShaderCaches(ids, log) {
     if (DEMO) return { freed: 0, done: [] };
     const r = games.clearShaderCaches(ids);
-    for (const d of r.done) log(L(`✔ Cleared ${d.label} (${Math.round(d.freed / 1048576)} MB)`, `✔ Tømte ${d.label} (${Math.round(d.freed / 1048576)} MB)`) + (d.leftover ? L(' — some files were in use', ' — noen filer var i bruk') : ''));
-    io.recordAction({ type: 'fix', title: L(`Cleared shader caches (${Math.round(r.freed / 1048576)} MB)`, `Tømte shader-cache (${Math.round(r.freed / 1048576)} MB)`), ok: true });
+    for (const d of r.done) log(L.t("✔ Cleared {0} ({1} MB)", "✔ Tømte {0} ({1} MB)", [d.label, Math.round(d.freed / 1048576)]) + (d.leftover ? L(' — some files were in use', ' — noen filer var i bruk') : ''));
+    io.recordAction({ type: 'fix', title: L.t("Cleared shader caches ({0} MB)", "Tømte shader-cache ({0} MB)", [Math.round(r.freed / 1048576)]), ok: true });
     return r;
   },
   async runningGame() {
@@ -181,7 +181,7 @@ module.exports = {
   setupChecks: () => backend.setupChecks(),
   async setupInstall(id, log) {
     const r = await backend.setupInstall(id, log);
-    log(r.code === 0 ? L('✔ Done', '✔ Ferdig') : L(`✖ Failed (code ${r.code}): `, `✖ Feilet (kode ${r.code}): `) + String(r.stderr || r.stdout || '').trim().split('\n').slice(-3).join(' '));
+    log(r.code === 0 ? L('✔ Done', '✔ Ferdig') : L.t("✖ Failed (code {0}): ", "✖ Feilet (kode {0}): ", [r.code]) + String(r.stderr || r.stdout || '').trim().split('\n').slice(-3).join(' '));
     if (r.code === 0) io.recordAction({ type: 'fix', title: L('Setup: ', 'Oppsett: ') + id, ok: true });
     return { code: r.code };
   },
@@ -207,7 +207,7 @@ module.exports = {
     if (ex && ex.clean && /chkdsk|smart/.test(id) && io.setDiskCleanAt) io.setDiskCleanAt(Date.now());
     if (r.code === 1223) {} // logged above
     else if (ex) log((ex.ok ? '✔ ' : '⚠ ') + fix.label + ': ' + ex.note);
-    else log(r.code === 0 ? L(`✔ ${fix.label} finished`, `✔ ${fix.label} fullført`) : L(`⚠ ${fix.label} finished with code ${r.code}`, `⚠ ${fix.label} fullført med kode ${r.code}`) + (r.stderr ? ': ' + r.stderr.trim().slice(0, 300) : ''));
+    else log(r.code === 0 ? L.t("✔ {0} finished", "✔ {0} fullført", [fix.label]) : L.t("⚠ {0} finished with code {1}", "⚠ {0} fullført med kode {1}", [fix.label, r.code]) + (r.stderr ? ': ' + r.stderr.trim().slice(0, 300) : ''));
     io.recordAction({ type: 'fix', title: fix.label + (arg ? ` (${arg})` : ''), ok: ex ? ex.ok : r.code === 0 });
     return ex ? { code: ex.ok ? 0 : r.code, rawCode: r.code, note: ex.note, next: ex.next || null, restart: !!ex.restart } : { code: r.code };
   },
@@ -224,10 +224,10 @@ module.exports = {
     return { points, note: backend.rollbackNote() };
   },
   async rollback(id, settings, log) {
-    io.recordAction({ type: 'rollback', title: L(`Rolled back to #${id}`, `Rullet tilbake til #${id}`), ok: true });
+    io.recordAction({ type: 'rollback', title: L.t("Rolled back to #{0}", "Rullet tilbake til #{0}", [id]), ok: true });
     // Make a fresh point first so the rollback itself can be undone (Linux).
     if (platformName === 'linux') {
-      return withSnapshot(L(`before rollback to #${id}`, `før tilbakerulling til #${id}`), settings, log, {}, () => backend.rollback(id, log));
+      return withSnapshot(L.t("before rollback to #{0}", "før tilbakerulling til #{0}", [id]), settings, log, {}, () => backend.rollback(id, log));
     }
     return backend.rollback(id, log);
   },
@@ -261,7 +261,7 @@ module.exports = {
   async setStartup(id, enabled, log) {
     if (!DEMO) await backend.setStartup(id, enabled);
     const name = String(id).split('|').pop().replace(/\.(desktop|lnk)$/i, '');
-    log(enabled ? L(`✔ ${name} will start with the computer`, `✔ ${name} starter med datamaskinen`) : L(`✔ ${name} will no longer start with the computer`, `✔ ${name} starter ikke lenger med datamaskinen`));
+    log(enabled ? L.t("✔ {0} will start with the computer", "✔ {0} starter med datamaskinen", [name]) : L.t("✔ {0} will no longer start with the computer", "✔ {0} starter ikke lenger med datamaskinen", [name]));
     io.recordAction({ type: 'fix', title: (enabled ? L('Enabled startup: ', 'Slo på oppstart: ') : L('Disabled startup: ', 'Slo av oppstart: ')) + name, ok: true });
     return true;
   },
@@ -302,7 +302,7 @@ module.exports = {
     try { stress.errors = await stressErrors(); } catch {}
     const st = module.exports.stressStatus();
     const mins = Math.round((Date.now() - stress.start) / 60000);
-    io.recordAction({ type: 'stress', title: L(`Stress test (${mins} min): ${stress.errors.length ? stress.errors.length + ' problem type(s)' : 'no errors'}`, `Stresstest (${mins} min): ${stress.errors.length ? stress.errors.length + ' problemtype(r)' : 'ingen feil'}`), ok: !stress.errors.length });
+    io.recordAction({ type: 'stress', title: L.t("Stress test ({0} min): {1}", "Stresstest ({0} min): {2}", [mins, stress.errors.length ? stress.errors.length + ' problem type(s)' : 'no errors', stress.errors.length ? stress.errors.length + ' problemtype(r)' : 'ingen feil']), ok: !stress.errors.length });
     return st;
   },
   stressStatus() {

@@ -43,7 +43,7 @@ async function analyze(root, { depth = 3, keep = 14, maxEntries = 2000000, onPro
     if (node.children.length > keep) {
       const rest = node.children.slice(keep);
       node.children = node.children.slice(0, keep);
-      node.children.push({ name: L(`${rest.length} smaller items`, `${rest.length} mindre elementer`), size: rest.reduce((a, b) => a + b.size, 0), other: true });
+      node.children.push({ name: L.t("{0} smaller items", "{0} mindre elementer", [rest.length]), size: rest.reduce((a, b) => a + b.size, 0), other: true });
     }
     return node;
   }

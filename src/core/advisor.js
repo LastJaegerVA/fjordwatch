@@ -45,8 +45,7 @@ function evaluate(f) {
   if (ram && ram.slow) add({
     id: 'ram.expo', impact: 'high', kind: 'info',
     title: L('Memory runs slower than it is rated for', 'Minnet kjører tregere enn det er laget for'),
-    detail: L(`Your RAM runs at ${ram.running} MT/s, but ${ram.fromPart ? `its part number (${ram.part}) says it is rated for` : 'it is rated for'} ${ram.rated} MT/s. The memory profile (EXPO on AMD, XMP on Intel) is probably off. Turning it on usually gives noticeably higher FPS in CPU-heavy games.`,
-      `RAM-en kjører på ${ram.running} MT/s, men ${ram.fromPart ? `delenummeret (${ram.part}) sier at den er laget for` : 'den er laget for'} ${ram.rated} MT/s. Minneprofilen (EXPO på AMD, XMP på Intel) er trolig av. Å slå den på gir som regel merkbart høyere FPS i spill som bruker mye prosessor.`),
+    detail: L.t("Your RAM runs at {0} MT/s, but {1} {2} MT/s. The memory profile (EXPO on AMD, XMP on Intel) is probably off. Turning it on usually gives noticeably higher FPS in CPU-heavy games.", "RAM-en kjører på {0} MT/s, men {3} {2} MT/s. Minneprofilen (EXPO på AMD, XMP på Intel) er trolig av. Å slå den på gir som regel merkbart høyere FPS i spill som bruker mye prosessor.", [ram.running, ram.fromPart ? `its part number (${ram.part}) says it is rated for` : 'it is rated for', ram.rated, ram.fromPart ? `delenummeret (${ram.part}) sier at den er laget for` : 'den er laget for']),
     steps: [
       L('Restart and open the BIOS (usually Del or F2 during startup).', 'Start på nytt og åpne BIOS (vanligvis Del eller F2 under oppstart).'),
       L('Find EXPO or XMP (often under "AI Tweaker", "Extreme Tweaker" or "OC") and pick profile 1.', 'Finn EXPO eller XMP (ofte under «AI Tweaker», «Extreme Tweaker» eller «OC») og velg profil 1.'),
@@ -61,9 +60,8 @@ function evaluate(f) {
     if (!d.max || !d.current || d.max < 75 || d.current >= d.max - 1) continue;
     add({
       id: 'display.refresh:' + (d.id || d.name), impact: 'high', kind: d.modeId != null ? 'tweak' : 'open',
-      title: L(`${d.name || 'Monitor'} runs at ${d.current} Hz instead of ${d.max} Hz`, `${d.name || 'Skjermen'} kjører på ${d.current} Hz i stedet for ${d.max} Hz`),
-      detail: L(`The screen supports ${d.max} Hz at ${d.res}, but it is set to ${d.current} Hz. Games and the desktop will feel smoother at the higher rate. This is very common after a driver update or a new cable.`,
-        `Skjermen støtter ${d.max} Hz på ${d.res}, men er satt til ${d.current} Hz. Spill og skrivebordet føles jevnere med høyere frekvens. Dette skjer ofte etter en driveroppdatering eller ny kabel.`),
+      title: L.t("{0} runs at {1} Hz instead of {2} Hz", "{3} kjører på {1} Hz i stedet for {2} Hz", [d.name || 'Monitor', d.current, d.max, d.name || 'Skjermen']),
+      detail: L.t("The screen supports {0} Hz at {1}, but it is set to {2} Hz. Games and the desktop will feel smoother at the higher rate. This is very common after a driver update or a new cable.", "Skjermen støtter {0} Hz på {1}, men er satt til {2} Hz. Spill og skrivebordet føles jevnere med høyere frekvens. Dette skjer ofte etter en driveroppdatering eller ny kabel.", [d.max, d.res, d.current]),
       risk: 'low', evidence: `${d.res} @ ${d.current}/${d.max} Hz`,
       tweak: d.modeId != null ? { id: 'lx.refresh', output: d.id, mode: d.modeId, prevMode: d.currentModeId, confirm: true } : undefined,
       action: d.modeId == null ? { type: 'url', url: 'ms-settings:display-advanced', label: L('Open display settings', 'Åpne skjerminnstillinger') } : undefined,
@@ -144,36 +142,36 @@ function evaluate(f) {
   if (f.sysFree != null && f.sysSize && (f.sysFree / f.sysSize < 0.1 || f.sysFree < 15e9)) add({
     id: 'disk.full', impact: f.sysFree < 5e9 ? 'high' : 'medium', kind: 'goto',
     title: L('The system drive is almost full', 'Systemdisken er nesten full'),
-    detail: L(`Only ${Math.round(f.sysFree / 1e9)} GB is free. Updates can fail, and a nearly full SSD gets slower.`, `Bare ${Math.round(f.sysFree / 1e9)} GB er ledig. Oppdateringer kan feile, og en nesten full SSD blir tregere.`),
+    detail: L.t("Only {0} GB is free. Updates can fail, and a nearly full SSD gets slower.", "Bare {0} GB er ledig. Oppdateringer kan feile, og en nesten full SSD blir tregere.", [Math.round(f.sysFree / 1e9)]),
     action: { type: 'goto', tab: 'storage', label: L('Find what takes space', 'Finn hva som tar plass') },
     evidence: `${Math.round(f.sysFree / 1e9)} / ${Math.round(f.sysSize / 1e9)} GB`,
   });
 
   for (const lk of (f.leaks || []).slice(0, 3)) add({
     id: 'leak:' + lk.name, impact: 'medium', kind: 'info',
-    title: L(`${lk.name} keeps using more memory`, `${lk.name} bruker stadig mer minne`),
-    detail: L(`It grew from ${lk.fromMB} MB to ${lk.toMB} MB in ${lk.hours} hours (about ${lk.perHourMB} MB per hour). Restarting it frees the memory; if it keeps happening, update the program.`, `Det vokste fra ${lk.fromMB} MB til ${lk.toMB} MB på ${lk.hours} timer (omtrent ${lk.perHourMB} MB i timen). Å starte det på nytt frigjør minnet; hvis det fortsetter, oppdater programmet.`),
+    title: L.t("{0} keeps using more memory", "{0} bruker stadig mer minne", [lk.name]),
+    detail: L.t("It grew from {0} MB to {1} MB in {2} hours (about {3} MB per hour). Restarting it frees the memory; if it keeps happening, update the program.", "Det vokste fra {0} MB til {1} MB på {2} timer (omtrent {3} MB i timen). Å starte det på nytt frigjør minnet; hvis det fortsetter, oppdater programmet.", [lk.fromMB, lk.toMB, lk.hours, lk.perHourMB]),
     evidence: `+${lk.perHourMB} MB/h`,
   });
 
   for (const hg of (f.hogs || []).filter((x) => x.avgCpu >= 5 && x.presence >= 50).slice(0, 3)) add({
     id: 'hog:' + hg.name, impact: hg.avgCpu >= 15 ? 'medium' : 'low', kind: 'info',
-    title: L(`${hg.name} uses CPU in the background`, `${hg.name} bruker prosessor i bakgrunnen`),
-    detail: L(`On average ${hg.avgCpu}% of the CPU (peaks of ${hg.maxCpu}%) over the last day, outside games. If you do not need it running, close it or turn it off at startup.`, `I snitt ${hg.avgCpu} % av prosessoren (topper på ${hg.maxCpu} %) det siste døgnet, utenom spill. Hvis du ikke trenger at det kjører, lukk det eller slå det av ved oppstart.`),
+    title: L.t("{0} uses CPU in the background", "{0} bruker prosessor i bakgrunnen", [hg.name]),
+    detail: L.t("On average {0}% of the CPU (peaks of {1}%) over the last day, outside games. If you do not need it running, close it or turn it off at startup.", "I snitt {0} % av prosessoren (topper på {1} %) det siste døgnet, utenom spill. Hvis du ikke trenger at det kjører, lukk det eller slå det av ved oppstart.", [hg.avgCpu, hg.maxCpu]),
     evidence: `${hg.avgCpu}% avg`,
   });
 
   const enabledStartup = (f.startup || []).filter((s) => s.enabled).length;
   if (enabledStartup >= 12) add({
     id: 'startup.many', impact: 'low', kind: 'goto',
-    title: L(`${enabledStartup} programs start with the PC`, `${enabledStartup} programmer starter med PC-en`),
+    title: L.t("{0} programs start with the PC", "{0} programmer starter med PC-en", [enabledStartup]),
     detail: L('Each one makes startup slower and many keep running in the background. Turn off the ones you do not need right away.', 'Hvert av dem gjør oppstarten tregere, og mange fortsetter å kjøre i bakgrunnen. Slå av de du ikke trenger med en gang.'),
     action: { type: 'goto', tab: 'overview', label: L('Review startup programs', 'Se gjennom oppstartsprogrammer') },
   });
 
   if (f.maxTemp7d != null && f.maxTemp7d >= 100) add({
     id: 'heat', impact: 'high', kind: 'goto',
-    title: L(`A part reached ${Math.round(f.maxTemp7d)} °C this week`, `En del nådde ${Math.round(f.maxTemp7d)} °C denne uka`),
+    title: L.t("A part reached {0} °C this week", "En del nådde {0} °C denne uka", [Math.round(f.maxTemp7d)]),
     detail: L('At this temperature the CPU or GPU slows itself down to stay safe, which costs performance. Check for dust, fan curves and that the cooler is seated well, then run the cooling stress test.', 'Ved denne temperaturen senker CPU eller GPU farten for å beskytte seg, og det koster ytelse. Sjekk for støv, viftekurver og at kjøleren sitter godt, og kjør så stresstesten for kjøling.'),
     action: { type: 'goto', tab: 'stress', label: L('Open stress test', 'Åpne stresstest') },
   });
@@ -182,7 +180,7 @@ function evaluate(f) {
     const tr = f.bench && f.bench[k];
     if (tr && tr.drop) add({
       id: 'bench:' + k, impact: 'medium', kind: 'goto',
-      title: L(`${name} benchmark is ${-tr.change}% lower than usual`, `${name}-testen er ${-tr.change} % lavere enn vanlig`),
+      title: L.t("{0} benchmark is {1}% lower than usual", "{0}-testen er {1} % lavere enn vanlig", [name, -tr.change]),
       detail: L('A drop like this usually means heat, a power setting or something running in the background. Run it again with nothing else open to confirm.', 'Et slikt fall skyldes som regel varme, en strøminnstilling eller noe som kjører i bakgrunnen. Kjør testen på nytt uten noe annet åpent for å bekrefte.'),
       action: { type: 'goto', tab: 'performance', label: L('Open benchmarks', 'Åpne ytelsestester') },
     });

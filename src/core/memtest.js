@@ -66,6 +66,11 @@ function memtestWorker() {
   // Reserve memory. If Windows refuses (commit limit, small page file), fall back
   // to smaller chunks, give the last one back as headroom, and test what we got.
   const SIZES = [64, 16, 4].map((m) => m * 1048576);
+  // Test hook: act as if the thread ran out of JavaScript heap while there are more than oomAbove threads.
+  if (workerData.inject && workerData.inject.oomAbove != null && workerData.threads > workerData.inject.oomAbove) throw new Error('Worker terminated due to reaching memory limit: JS heap out of memory');
+  // Heap numbers go with every report, so a thread that is stopped for running
+  // out of memory leaves a trace of how far it got.
+  const heapNow = () => { try { const h = require('v8').getHeapStatistics(); return { used: h.used_heap_size, limit: h.heap_size_limit, ext: h.external_memory || 0 }; } catch { return null; } };
   const chunks = [];
   let allocated = 0, allocError = null, si = 0, lastNote = 0;
   while (allocated < bytes && si < SIZES.length) {
@@ -76,11 +81,11 @@ function memtestWorker() {
       for (let i = 0; i < a.length; i += 1024) a[i] = 0; // commit the pages now
       chunks.push(a); allocated += want;
     } catch (e) { allocError = (e && e.message) || String(e); si++; continue; }
-    if (Date.now() - lastNote > 400) { parentPort.postMessage({ t: 'alloc', allocated }); lastNote = Date.now(); }
+    if (Date.now() - lastNote > 400) { parentPort.postMessage({ t: 'alloc', allocated, heap: heapNow() }); lastNote = Date.now(); }
     if (stopped()) break;
   }
   if (allocError && chunks.length > 1) allocated -= chunks.pop().byteLength;
-  parentPort.postMessage({ t: 'ready', allocated, allocError, bufs: chunks.map((c) => c.buffer) });
+  parentPort.postMessage({ t: 'ready', allocated, allocError, heap: heapNow(), bufs: chunks.map((c) => c.buffer) });
 
   // Wait for the other threads' memory (for the cross-core check).
   let peers = [], cross = false;
@@ -98,7 +103,7 @@ function memtestWorker() {
   // carries; it survives virtual memory, because pages keep their offsets.
   const lanes = new Array(64).fill(0);
   const byTest = {};
-  let errors = 0, bytesDone = 0, sent = [];
+  let errors = 0, bytesDone = 0, sent = [], waitedMs = 0;
   function bad(test, ci, i, exp, got) {
     errors++; byTest[test] = (byTest[test] || 0) + 1;
     const x = (exp ^ got) >>> 0;
@@ -110,7 +115,7 @@ function memtestWorker() {
     const now = Date.now();
     if (!force && now - lastPost < 400) return;
     lastPost = now;
-    parentPort.postMessage({ t: 'p', test: curTest, pass: curPass, bytesDone, errors, lanes, byTest, errs: sent });
+    parentPort.postMessage({ t: 'p', test: curTest, pass: curPass, bytesDone, waitedMs, errors, lanes, byTest, errs: sent });
     sent = [];
   }
   const swept = (a) => { bytesDone += a.byteLength; post(false); };
@@ -263,8 +268,10 @@ function memtestWorker() {
         if (!p) maybeInject('bitfade', pass);
         post(true);
         // Sleep without using the CPU; Stop wakes it up.
-        const until = Date.now() + bitFadeMs;
+        // The time spent waiting is reported, so it is not counted as slow memory.
+        const from = Date.now(), until = from + bitFadeMs;
         while (Date.now() < until) { check(); Atomics.wait(ctrl, 0, 0, Math.min(1000, until - Date.now())); }
+        waitedMs += Date.now() - from;
         verifyConst('bitfade', p);
       }
     },
@@ -329,8 +336,8 @@ function diagnose({ errors, lanes = [], byTest = {}, bytesTested = 0, passes = 0
     const enough = passes >= 2;
     return {
       verdict: passes >= 1 ? 'passed' : 'stopped',
-      title: passes >= 1 ? L(`No errors in ${passes} pass${passes === 1 ? '' : 'es'}`, `Ingen feil på ${passes} runde${passes === 1 ? '' : 'r'}`) : L('Stopped before a full pass, no errors so far', 'Stoppet før en hel runde, ingen feil så langt'),
-      text: L(`${gb(bytesTested)} GB${coverage ? ` (${coverage} % of your RAM)` : ''} was tested with every test, without a single wrong bit.`, `${gb(bytesTested)} GB${coverage ? ` (${coverage} % av RAM-en)` : ''} ble testet med alle testene, uten en eneste feil bit.`),
+      title: passes >= 1 ? L.t("No errors in {0} pass{1}", "Ingen feil på {0} runde{2}", [passes, passes === 1 ? '' : 'es', passes === 1 ? '' : 'r']) : L('Stopped before a full pass, no errors so far', 'Stoppet før en hel runde, ingen feil så langt'),
+      text: L.t("{0} GB{1} was tested with every test, without a single wrong bit.", "{0} GB{2} ble testet med alle testene, uten en eneste feil bit.", [gb(bytesTested), coverage ? ` (${coverage} % of your RAM)` : '', coverage ? ` (${coverage} % av RAM-en)` : '']),
       advice: [
         !enough && passes >= 1 ? L('One pass catches most problems. For EXPO/XMP or new memory, run Standard or Overnight to be sure.', 'Én runde fanger de fleste problemer. For EXPO/XMP eller nytt minne, kjør Standard eller Natt for å være sikker.') : null,
         expoOn ? L('Your memory runs at its EXPO/XMP speed, and it held up. 👍', 'Minnet kjører på EXPO/XMP-hastigheten, og det holdt. 👍') : null,
@@ -351,18 +358,18 @@ function diagnose({ errors, lanes = [], byTest = {}, bytesTested = 0, passes = 0
     advice.push(L('Make sure the memory gets airflow, then test again.', 'Sørg for at minnet får luft, og test igjen.'));
     if (expoOn) advice.push(L('Try EXPO/XMP off or one step slower: fast profiles can also cause this.', 'Prøv EXPO/XMP av eller ett hakk tregere: raske profiler kan også gi dette.'));
   } else if (oneLane) {
-    title = L(`The same bit keeps failing (data bit ${top[0].lane})`, `Den samme biten feiler hele tiden (databit ${top[0].lane})`);
-    text = L(`${Math.round((top[0].n / total) * 100)} % of the wrong bits are on one data line. That points to one faulty memory module or a bad slot contact, not to settings.`, `${Math.round((top[0].n / total) * 100)} % av de feile bitene er på én datalinje. Det peker mot én defekt minnebrikke eller dårlig kontakt i et spor, ikke mot innstillinger.`);
+    title = L.t("The same bit keeps failing (data bit {0})", "Den samme biten feiler hele tiden (databit {0})", [top[0].lane]);
+    text = L.t("{0} % of the wrong bits are on one data line. That points to one faulty memory module or a bad slot contact, not to settings.", "{0} % av de feile bitene er på én datalinje. Det peker mot én defekt minnebrikke eller dårlig kontakt i et spor, ikke mot innstillinger.", [Math.round((top[0].n / total) * 100)]);
     advice.push(L('Turn the PC off, reseat the memory modules, and test again.', 'Slå av PC-en, sett minnebrikkene inn på nytt, og test igjen.'));
     advice.push(L('If it still fails, test one module at a time (same slot) to find the bad one. A faulty module is a warranty case.', 'Hvis det fortsatt feiler, test én brikke om gangen (samme spor) for å finne den dårlige. En defekt brikke er en garantisak.'));
   } else if (errors <= 2) {
-    title = L(`${errors} memory error${errors === 1 ? '' : 's'} found`, `${errors} minnefeil funnet`);
+    title = L.t("{0} memory error{1} found", "{0} minnefeil funnet", [errors, errors === 1 ? '' : 's']);
     text = L('A single wrong bit is enough to crash a game or corrupt a file, so the memory is not fully stable. With this few errors the pattern can not yet tell bad settings from a bad module.', 'Én feil bit er nok til å krasje et spill eller ødelegge en fil, så minnet er ikke helt stabilt. Med så få feil kan mønsteret ennå ikke skille dårlige innstillinger fra en dårlig brikke.');
     if (expoOn) advice.push(L('Your memory runs at its EXPO/XMP speed: that is the most likely cause. Turn EXPO/XMP off (or one step slower) and test again.', 'Minnet kjører på EXPO/XMP-hastigheten: det er den mest sannsynlige årsaken. Slå av EXPO/XMP (eller ett hakk tregere) og test igjen.'));
     advice.push(L('Run the test again (Standard or Overnight). More errors will show which kind of problem it is.', 'Kjør testen igjen (Standard eller Natt). Flere feil vil vise hva slags problem det er.'));
   } else {
     title = L('Memory errors: unstable', 'Minnefeil: ustabilt');
-    text = L(`${errors} wrong value${errors === 1 ? '' : 's'}, spread over many bits and addresses. That pattern points to memory that runs too fast or too tight for this PC, not to one broken spot.`, `${errors} feil verdi${errors === 1 ? '' : 'er'}, spredt over mange biter og adresser. Det mønsteret peker mot minne som kjører for raskt eller for stramt for denne PC-en, ikke mot ett ødelagt punkt.`);
+    text = L.t("{0} wrong value{1}, spread over many bits and addresses. That pattern points to memory that runs too fast or too tight for this PC, not to one broken spot.", "{0} feil verdi{2}, spredt over mange biter og adresser. Det mønsteret peker mot minne som kjører for raskt eller for stramt for denne PC-en, ikke mot ett ødelagt punkt.", [errors, errors === 1 ? '' : 's', errors === 1 ? '' : 'er']);
     if (expoOn) {
       advice.push(L('Your memory runs at its EXPO/XMP speed. Turn EXPO/XMP off in the BIOS and test again: if the errors go away, the profile is too much for this CPU/board.', 'Minnet kjører på EXPO/XMP-hastigheten. Slå av EXPO/XMP i BIOS og test igjen: forsvinner feilene, er profilen for mye for denne CPU-en/hovedkortet.'));
       advice.push(L('To keep most of the speed: try one step lower (for example 6000 → 5600 MT/s), or update the BIOS, which often improves memory stability on AMD.', 'For å beholde mest fart: prøv ett hakk lavere (for eksempel 6000 → 5600 MT/s), eller oppdater BIOS, som ofte gir bedre minnestabilitet på AMD.'));
@@ -371,7 +378,7 @@ function diagnose({ errors, lanes = [], byTest = {}, bytesTested = 0, passes = 0
       advice.push(L('If it fails at default settings: update the BIOS, reseat the modules, then test one module at a time to find a faulty one.', 'Feiler det på standardinnstillinger: oppdater BIOS, sett brikkene inn på nytt, og test én brikke om gangen for å finne en defekt.'));
     }
   }
-  advice.push(L(`Errors found by: ${tests}.`, `Feil funnet av: ${tests}.`));
+  advice.push(L.t("Errors found by: {0}.", "Feil funnet av: {0}.", [tests]));
   return { verdict: 'errors', title, text, advice, topLanes: top.filter((x) => x.n).slice(0, 4) };
 }
 
@@ -396,34 +403,73 @@ class MemTestRunner {
     if (this.state && this.state.running) throw new Error(L('A memory test is already running.', 'En minnetest kjører allerede.'));
     const tests = (opts.tests || TEST_IDS).filter((t) => TEST_IDS.includes(t));
     if (!tests.length) throw new Error(L('Pick at least one test.', 'Velg minst én test.'));
-    const threads = Math.max(1, Math.min(Number(opts.threads) || defaultThreads(), os.cpus().length, 32));
+    // More than 16 threads adds no memory bandwidth (two or four memory channels
+    // are saturated long before that), but every thread is a whole JavaScript
+    // engine of its own, which costs memory and start-up time.
+    const threads = Math.max(1, Math.min(Number(opts.threads) || defaultThreads(), os.cpus().length, MAX_THREADS));
     const total = opts.bytes || budget(mem, Number(opts.pct) || 90);
     const per = Math.floor(total / threads / 4096) * 4096;
     if (per < 16 * 2 ** 20) throw new Error(L('There is not enough free memory to test. Close some programs and try again.', 'Det er ikke nok ledig minne å teste. Lukk noen programmer og prøv igjen.'));
     const bitFadeMs = Math.max(0, Number(opts.bitFadeSec) || 0) * 1000;
     const runTests = bitFadeMs ? tests : tests.filter((t) => t !== 'bitfade');
+    const passes = Math.max(0, Number(opts.passes) || 0);
+    this.launch = { total, tests: runTests, passes, bitFadeMs, inject: opts.inject || null, memTotal: mem ? mem.total : os.totalmem(), retries: 0 };
+    this.spawn(threads);
+    return this.status();
+  }
+
+  // Start the threads. Called again with fewer threads if a thread is stopped
+  // for running out of JavaScript memory while it reserves the test memory.
+  spawn(threads) {
+    const L0 = this.launch;
+    const per = Math.floor(L0.total / threads / 4096) * 4096;
     this.ctrl = new SharedArrayBuffer(16);
     const seed = (Date.now() ^ (Math.random() * 2 ** 31)) >>> 0;
-    const passes = Math.max(0, Number(opts.passes) || 0);
+    const prev = this.state;
     this.state = {
-      running: true, started: Date.now(), tests: runTests, passes, threads, planned: per * threads, perWorker: per, bitFadeMs,
-      memTotal: mem.total, allocated: 0, allocList: new Array(threads).fill(0), ready: 0, allocError: null, bufs: new Array(threads).fill(null),
-      w: Array.from({ length: threads }, () => ({ bytesDone: 0, pass: 0, test: '', errors: 0, passes: 0, done: false, lanes: new Array(64).fill(0), byTest: {} })),
-      errs: [], crash: null, reason: null, finished: null,
+      running: true, started: prev ? prev.started : Date.now(), tests: L0.tests, passes: L0.passes, threads, planned: per * threads, perWorker: per, bitFadeMs: L0.bitFadeMs,
+      memTotal: L0.memTotal, allocated: 0, allocList: new Array(threads).fill(0), ready: 0, allocError: null, bufs: new Array(threads).fill(null),
+      w: Array.from({ length: threads }, () => ({ bytesDone: 0, waitedMs: 0, pass: 0, test: '', errors: 0, passes: 0, done: false, lanes: new Array(64).fill(0), byTest: {}, heap: null })),
+      errs: [], crash: null, reason: null, finished: null, retries: L0.retries, retryNote: prev ? prev.retryNote : null, heapAtCrash: null,
     };
+    const st = this.state;
+    // The test memory lives outside the JavaScript heap, but newer engines count it
+    // against the heap limit, so give every thread room for its own share.
+    const heapMb = (L0.inject && L0.inject.heapMb) || Math.min(65536, Math.ceil(per / 2 ** 20) + 1024);
+    this.workers = [];
     for (let i = 0; i < threads; i++) {
-      const w = new Worker(WORKER_SRC, { eval: true, workerData: { bytes: per, tests: runTests, passes, bitFadeMs, ctrl: this.ctrl, seed: (seed + i * 977) >>> 0, sharedSeed: seed, inject: opts.inject || null, id: i, threads } });
-      w.on('message', (m) => this.onMessage(i, m));
-      w.on('error', (e) => { this.state.crash = this.state.crash || e.message; this.state.w[i].done = true; this.haltAll(); this.checkDone(); });
-      w.on('exit', () => { this.state.w[i].done = true; this.checkDone(); });
+      const w = new Worker(WORKER_SRC, { eval: true, resourceLimits: { maxOldGenerationSizeMb: heapMb, maxYoungGenerationSizeMb: 64 }, workerData: { bytes: per, tests: L0.tests, passes: L0.passes, bitFadeMs: L0.bitFadeMs, ctrl: this.ctrl, seed: (seed + i * 977) >>> 0, sharedSeed: seed, inject: L0.inject, id: i, threads } });
+      w.on('message', (m) => { if (this.state === st && !st.retrying) this.onMessage(i, m); });
+      w.on('error', (e) => {
+        if (this.state !== st || st.retrying) return;
+        const msg = (e && e.message) || String(e);
+        // Out of JavaScript memory before the test really started: try again with half the threads.
+        const oom = (e && e.code === 'ERR_WORKER_OUT_OF_MEMORY') || /memory limit|out of memory/i.test(msg);
+        const early = st.w.every((x) => x.bytesDone === 0);
+        if (oom && early && st.reason == null && L0.retries < 3 && threads > 1) {
+          L0.retries++;
+          st.retryNote = msg; st.retrying = true;
+          const old = this.workers;
+          this.haltAll();
+          Promise.all(old.map((x) => x.terminate().catch(() => {}))).then(() => {
+            if (this.state !== st) return;
+            if (this.onRetry) this.onRetry({ from: threads, to: Math.max(1, Math.floor(threads / 2)), message: msg, heap: st.w.map((x) => x.heap) });
+            if (st.reason) { st.retrying = false; for (const x of st.w) x.done = true; this.checkDone(); return; } // stopped meanwhile
+            this.spawn(Math.max(1, Math.floor(threads / 2)));
+          });
+          return;
+        }
+        st.crash = st.crash || msg; st.heapAtCrash = st.w[i].heap; st.w[i].done = true; this.haltAll(); this.checkDone();
+      });
+      w.on('exit', () => { if (this.state !== st || st.retrying) return; st.w[i].done = true; this.checkDone(); });
       this.workers.push(w);
     }
-    return this.status();
   }
 
   onMessage(i, m) {
     const s = this.state; if (!s) return;
     const w = s.w[i];
+    if (m.heap) w.heap = m.heap;
     if (m.t === 'alloc' || m.t === 'ready' || m.t === 'done') { if (m.allocated != null) { s.allocList[i] = m.allocated; s.allocated = s.allocList.reduce((a, b) => a + b, 0); } }
     if (m.t === 'ready') {
       s.ready++; if (m.allocError) s.allocError = m.allocError; s.bufs[i] = m.bufs || [];
@@ -436,7 +482,7 @@ class MemTestRunner {
       }
     }
     if (m.t === 'p') {
-      Object.assign(w, { bytesDone: m.bytesDone, pass: m.pass, test: m.test, errors: m.errors, lanes: m.lanes, byTest: m.byTest });
+      Object.assign(w, { bytesDone: m.bytesDone, waitedMs: m.waitedMs || 0, pass: m.pass, test: m.test, errors: m.errors, lanes: m.lanes, byTest: m.byTest });
       for (const e of m.errs || []) if (s.errs.length < 60) s.errs.push({ ...e, thread: i, pass: m.pass, at: Date.now() });
     }
     if (m.t === 'pass') w.passes = m.passes;
@@ -460,6 +506,7 @@ class MemTestRunner {
   async stop(reason = 'stopped') {
     if (!this.state || !this.state.running) return this.status();
     this.state.reason = reason;
+    if (this.state.retrying) return this.status(); // the retry sees the reason and finishes
     this.haltAll();
     const ws = this.workers;
     await new Promise((r) => setTimeout(r, 1500));
@@ -488,7 +535,11 @@ class MemTestRunner {
     const elapsed = ((s.finished || Date.now()) - s.started) / 1000;
     const p = plan(s.tests, s.allocated || s.planned, s.passes || 1, s.bitFadeMs);
     const done = t.bytesDone;
-    const speed = elapsed > 3 ? done / elapsed : 0;
+    // Threads wait for bit fade at the same time, so the longest wait is the time
+    // nobody was testing. Speed is measured over the rest.
+    const waited = Math.max(0, ...s.w.map((w) => w.waitedMs || 0)) / 1000;
+    const working = elapsed - waited;
+    const speed = working > (s.finished ? 0.1 : 2) && done > 0 ? done / working : 0;
     let progress = null, eta = null;
     if (s.passes) {
       const totalBytes = p.bytesPerPass * s.passes;
@@ -502,7 +553,7 @@ class MemTestRunner {
       running: s.running, started: s.started, elapsed: Math.round(elapsed), tests: s.tests, passes: s.passes, threads: s.threads,
       planned: s.planned, allocated: s.allocated, allocating: s.ready < s.threads, allocError: s.allocError, memTotal: s.memTotal,
       test: cur.test, pass: cur.pass, passesDone: t.passes, errors: t.errors, lanes: t.lanes, byTest: t.byTest, errs: s.errs.slice(-30),
-      gbPerSec: speed / 2 ** 30, progress, eta, reason: s.reason, crash: s.crash, bitFadeMs: s.bitFadeMs,
+      gbPerSec: speed / 2 ** 30, progress, eta, reason: s.reason, crash: s.crash, bitFadeMs: s.bitFadeMs, retries: s.retries, retryNote: s.retryNote, heapAtCrash: s.heapAtCrash,
     };
   }
 
@@ -512,6 +563,156 @@ class MemTestRunner {
   }
 }
 
-function defaultThreads() { return Math.max(2, Math.min(os.cpus().length - 2, 16)); }
+// ---------- pool of test processes (main process) ----------
+// Electron keeps every ArrayBuffer of a process inside a 16 GB area (the V8
+// sandbox); when that is full, the thread is stopped with "JS heap out of
+// memory". So the test is split over processes of at most PER_PROCESS bytes
+// each, every one running its own MemTestRunner.
+const PER_PROCESS = 12 * 2 ** 30;
 
-module.exports = { MemTestRunner, memtestWorker, WORKER_SRC, TESTS, TEST_IDS, TEST_INFO, diagnose, plan, estimate, budget, windowsMemory, linuxMemory, defaultThreads };
+function defaultSpawn() {
+  const script = require('path').join(__dirname, 'memtest-host.js');
+  let up = null;
+  try { const e = require('electron'); up = e && typeof e === 'object' ? e.utilityProcess : null; } catch {}
+  if (up && typeof up.fork === 'function') {
+    const c = up.fork(script, [], { serviceName: 'Fjordwatch memory test', stdio: 'pipe' });
+    let err = '';
+    if (c.stdout) c.stdout.on('data', () => {});
+    if (c.stderr) c.stderr.on('data', (d) => { err = (err + d).slice(-2000); });
+    return { send: (m) => c.postMessage(m), onMessage: (f) => c.on('message', f), onExit: (f) => c.on('exit', (code) => f(code, err)), kill: () => { try { c.kill(); } catch {} } };
+  }
+  const c = require('child_process').fork(script, [], { stdio: ['ignore', 'ignore', 'pipe', 'ipc'] });
+  let err = '';
+  if (c.stderr) c.stderr.on('data', (d) => { err = (err + d).slice(-2000); });
+  return { send: (m) => { try { c.send(m); } catch {} }, onMessage: (f) => c.on('message', f), onExit: (f) => c.on('exit', (code) => f(code, err)), kill: () => { try { c.kill(); } catch {} } };
+}
+
+class MemTestPool {
+  constructor(spawn = defaultSpawn) { this.spawn = spawn; this.hosts = []; this.state = null; }
+
+  async start(opts, mem) {
+    if (this.state && this.state.running) throw new Error(L('A memory test is already running.', 'En minnetest kjører allerede.'));
+    const tests = (opts.tests || TEST_IDS).filter((t) => TEST_IDS.includes(t));
+    if (!tests.length) throw new Error(L('Pick at least one test.', 'Velg minst én test.'));
+    let threads = Math.max(1, Math.min(Number(opts.threads) || defaultThreads(), os.cpus().length, MAX_THREADS));
+    const total = opts.bytes || budget(mem, Number(opts.pct) || 90);
+    const perProc = opts.perProcess || PER_PROCESS;
+    const procs = Math.max(1, Math.ceil(total / perProc));
+    threads = Math.max(threads, procs);
+    if (Math.floor(total / threads / 4096) * 4096 < 16 * 2 ** 20) throw new Error(L('There is not enough free memory to test. Close some programs and try again.', 'Det er ikke nok ledig minne å teste. Lukk noen programmer og prøv igjen.'));
+    const bitFadeMs = Math.max(0, Number(opts.bitFadeSec) || 0) * 1000;
+    const runTests = bitFadeMs ? tests : tests.filter((t) => t !== 'bitfade');
+    const passes = Math.max(0, Number(opts.passes) || 0);
+    this.state = { running: true, started: Date.now(), finished: null, tests: runTests, passes, bitFadeMs, memTotal: mem ? mem.total : os.totalmem(), reason: null, crash: null, procs, threads };
+    this.hosts = [];
+    const lang = (() => { try { return require('./i18n').getLang(); } catch { return 'en'; } })();
+    for (let i = 0; i < procs; i++) {
+      const t = Math.floor(threads / procs) + (i < threads % procs ? 1 : 0);
+      const bytes = Math.floor((total * t) / threads / 4096) * 4096;
+      const h = { i, threads: t, bytes, st: null, res: null, done: false, crash: null };
+      const c = this.spawn();
+      h.c = c;
+      c.onMessage((m) => this.onHost(h, m));
+      c.onExit((code, err) => {
+        if (h.done) return;
+        h.done = true;
+        if (!h.res) {
+          const tail = String(err || '').trim().split('\n').pop();
+          h.crash = (tail ? tail + ' ' : '') + L.t('(test process {0} stopped with code {1})', '(testprosess {0} stoppet med kode {1})', [i + 1, code]);
+          if (!this.state.reason) { this.state.crash = this.state.crash || h.crash; this.stopHosts('crash'); }
+        }
+        this.checkDone();
+      });
+      c.send({ t: 'start', lang, mem, opts: { tests: runTests, passes, bitFadeSec: bitFadeMs / 1000, threads: t, bytes, inject: i === 0 ? opts.inject || null : null } });
+      this.hosts.push(h);
+    }
+    return this.status();
+  }
+
+  onHost(h, m) {
+    if (!m || !this.state) return;
+    if (m.t === 'status') h.st = m.st;
+    if (m.t === 'retry' && this.onRetry) this.onRetry(m);
+    if (m.t === 'fail') { h.crash = m.message; h.done = true; this.state.crash = this.state.crash || m.message; this.stopHosts('crash'); this.checkDone(); }
+    if (m.t === 'finish') {
+      h.res = m.res; h.st = m.res; h.done = true;
+      if (m.res.crash && !this.state.reason) { h.crash = m.res.crash; this.state.crash = this.state.crash || m.res.crash; this.stopHosts('crash'); }
+      this.checkDone();
+    }
+  }
+
+  stopHosts(reason) {
+    for (const h of this.hosts) if (!h.done) h.c.send({ t: 'stop', reason });
+  }
+
+  checkDone() {
+    const s = this.state;
+    if (!s || !s.running || !this.hosts.every((h) => h.done)) return;
+    s.running = false;
+    s.finished = Date.now();
+    // Every process says goodbye by itself; make sure none is left behind.
+    const hosts = this.hosts;
+    const t = setTimeout(() => { for (const h of hosts) h.c.kill(); }, 3000);
+    if (t.unref) t.unref();
+    if (this.onFinish) this.onFinish(this.result());
+  }
+
+  async stop(reason = 'stopped') {
+    const s = this.state;
+    if (!s || !s.running) return this.status();
+    s.reason = s.reason || reason;
+    this.stopHosts(reason);
+    await new Promise((resolve) => {
+      const t0 = Date.now();
+      const tick = () => (!s.running || Date.now() - t0 > 6000 ? resolve() : setTimeout(tick, 100));
+      tick();
+    });
+    if (s.running) { for (const h of this.hosts) if (!h.done) { h.c.kill(); h.done = true; } this.checkDone(); }
+    return this.status();
+  }
+
+  status() {
+    const s = this.state;
+    if (!s) return { running: false };
+    const sts = this.hosts.map((h) => h.st).filter(Boolean);
+    const sum = (k) => sts.reduce((a, x) => a + (Number(x[k]) || 0), 0);
+    const lanes = new Array(64).fill(0); const byTest = {}; let errs = [];
+    for (const x of sts) {
+      (x.lanes || []).forEach((n, i) => { lanes[i] += n; });
+      for (const [k, n] of Object.entries(x.byTest || {})) byTest[k] = (byTest[k] || 0) + n;
+      errs = errs.concat(x.errs || []);
+    }
+    const allocated = sum('allocated');
+    const planned = this.hosts.reduce((a, h) => a + h.bytes, 0);
+    const weight = (x) => Number(x.allocated) || 0;
+    const wsum = sts.reduce((a, x) => a + weight(x), 0);
+    const progress = sts.length && wsum ? sts.reduce((a, x) => a + (Number(x.progress) || 0) * weight(x), 0) / wsum : 0;
+    const etas = sts.map((x) => x.eta).filter((x) => x != null);
+    const first = this.hosts[0] && this.hosts[0].st ? this.hosts[0].st : {};
+    const crashHost = this.hosts.find((h) => h.crash);
+    const reasons = this.hosts.map((h) => (h.res ? h.res.reason : null));
+    const reason = s.running ? null : (s.crash || crashHost ? 'crash' : s.reason || (allocated === 0 ? 'nomem' : reasons.find((r) => r) || 'done'));
+    return {
+      running: s.running, started: s.started, elapsed: Math.round(((s.finished || Date.now()) - s.started) / 1000), tests: s.tests, passes: s.passes,
+      threads: sts.length ? sum('threads') : s.threads, processes: s.procs, planned, allocated,
+      allocating: s.running && (sts.length < this.hosts.length || sts.some((x) => x.allocating)),
+      allocError: (sts.find((x) => x.allocError) || {}).allocError || null, memTotal: s.memTotal,
+      test: first.test || '', pass: first.pass || 0, passesDone: sts.length ? Math.min(...sts.map((x) => x.passesDone || 0)) : 0,
+      errors: sum('errors'), lanes, byTest, errs: errs.slice(-30),
+      gbPerSec: sum('gbPerSec'), progress, eta: etas.length ? Math.max(...etas) : null,
+      reason, crash: s.crash || (crashHost ? crashHost.crash : null), bitFadeMs: s.bitFadeMs,
+      retries: sum('retries'), retryNote: (sts.find((x) => x.retryNote) || {}).retryNote || null,
+      heapAtCrash: (sts.find((x) => x.heapAtCrash) || {}).heapAtCrash || null,
+    };
+  }
+
+  result() {
+    const st = this.status();
+    return { ...st, bytesTested: st.allocated, finished: this.state.finished };
+  }
+}
+
+const MAX_THREADS = 16;
+function defaultThreads() { return Math.max(2, Math.min(os.cpus().length - 2, MAX_THREADS)); }
+
+module.exports = { MemTestRunner, MemTestPool, PER_PROCESS, memtestWorker, WORKER_SRC, TESTS, TEST_IDS, TEST_INFO, diagnose, plan, estimate, budget, windowsMemory, linuxMemory, defaultThreads, MAX_THREADS };

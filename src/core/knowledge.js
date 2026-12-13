@@ -69,9 +69,9 @@ function detectPatterns({ crashes, wakes = [], boots = [], sessions = [], temps 
     const names = [...new Set(sessions.filter((s) => inGame.some((c) => c.time >= s.start && c.time <= (s.end || '9999'))).map((s) => s.name))];
     out.push({
       id: 'games', strength: inGame.length / n,
-      title: L(`${inGame.length} of ${n} crashes happened while a game was running`, `${inGame.length} av ${n} krasj skjedde mens et spill kjørte`),
+      title: L.t("{0} of {1} crashes happened while a game was running", "{0} av {1} krasj skjedde mens et spill kjørte", [inGame.length, n]),
       text: (names.length === 1
-        ? L(`All of them in ${names[0]}. Try verifying the game files and another Proton/driver version for that game.`, `Alle i ${names[0]}. Prøv å verifisere spillfilene og en annen Proton-/driverversjon for det spillet.`)
+        ? L.t("All of them in {0}. Try verifying the game files and another Proton/driver version for that game.", "Alle i {0}. Prøv å verifisere spillfilene og en annen Proton-/driverversjon for det spillet.", [names[0]])
         : L('Crashes under heavy load point to the GPU driver, temperatures or an unstable overclock/undervolt rather than a single app. Run the Stress test to check temperatures.', 'Krasj under tung belastning peker mot GPU-driveren, temperaturer eller ustabil overklokking/undervolting heller enn én bestemt app. Kjør Stresstest for å sjekke temperaturene.')),
     });
   }
@@ -80,7 +80,7 @@ function detectPatterns({ crashes, wakes = [], boots = [], sessions = [], temps 
   if (afterWake.length >= 2 && afterWake.length / n >= 0.5) {
     out.push({
       id: 'wake', strength: afterWake.length / n,
-      title: L(`${afterWake.length} of ${n} crashes happened within 10 minutes of waking from sleep`, `${afterWake.length} av ${n} krasj skjedde innen 10 minutter etter oppvåkning fra dvale`),
+      title: L.t("{0} of {1} crashes happened within 10 minutes of waking from sleep", "{0} av {1} krasj skjedde innen 10 minutter etter oppvåkning fra dvale", [afterWake.length, n]),
       text: L('Sleep/wake bugs usually sit in the GPU, network or USB driver, or the BIOS. Update those, or turn off sleep for a few days to confirm.', 'Feil ved dvale/oppvåkning sitter som regel i GPU-, nettverks- eller USB-driveren, eller i BIOS. Oppdater dem, eller slå av dvale i noen dager for å bekrefte.'),
     });
   }
@@ -89,7 +89,7 @@ function detectPatterns({ crashes, wakes = [], boots = [], sessions = [], temps 
   if (afterBoot.length >= 2 && afterBoot.length / n >= 0.5) {
     out.push({
       id: 'boot', strength: afterBoot.length / n,
-      title: L(`${afterBoot.length} of ${n} crashes happened in the first 5 minutes after starting the PC`, `${afterBoot.length} av ${n} krasj skjedde de første 5 minuttene etter oppstart`),
+      title: L.t("{0} of {1} crashes happened in the first 5 minutes after starting the PC", "{0} av {1} krasj skjedde de første 5 minuttene etter oppstart", [afterBoot.length, n]),
       text: L('Look at programs that start with the computer (Overview → Startup programs) and turn off recently added ones.', 'Se på programmer som starter med datamaskinen (Oversikt → Oppstartsprogrammer) og slå av nylig lagt til.'),
     });
   }
@@ -104,7 +104,7 @@ function detectPatterns({ crashes, wakes = [], boots = [], sessions = [], temps 
     if (hot.length >= 2 && hot.length / Math.max(1, withData.length) >= 0.5) {
       out.push({
         id: 'heat', strength: hot.length / n,
-        title: L(`${hot.length} crashes happened right after a part went above 90 °C`, `${hot.length} krasj skjedde rett etter at en del gikk over 90 °C`),
+        title: L.t("{0} crashes happened right after a part went above 90 °C", "{0} krasj skjedde rett etter at en del gikk over 90 °C", [hot.length]),
         text: L('Clean dust filters and fans, check that the GPU/CPU cooler is seated well, and consider a slightly more aggressive fan curve.', 'Rengjør støvfiltre og vifter, sjekk at GPU-/CPU-kjøleren sitter godt, og vurder en litt mer aggressiv viftekurve.'),
       });
     }
@@ -117,8 +117,8 @@ function detectPatterns({ crashes, wakes = [], boots = [], sessions = [], temps 
     if (apps.size >= 2 && !/^(ntdll|kernelbase|ucrtbase|kernel32)\.dll$/.test(mod)) {
       out.push({
         id: 'module:' + mod, strength: 0.9,
-        title: L(`${apps.size} different apps crashed in ${mod}`, `${apps.size} ulike apper krasjet i ${mod}`),
-        text: L(`When unrelated apps crash in the same file, that file is the likely cause. Find out what installed ${mod} (often a driver, overlay or antivirus) and update or remove it.`, `Når urelaterte apper krasjer i samme fil, er den filen sannsynlig årsak. Finn ut hva som installerte ${mod} (ofte en driver, et overlegg eller antivirus) og oppdater eller fjern det.`),
+        title: L.t("{0} different apps crashed in {1}", "{0} ulike apper krasjet i {1}", [apps.size, mod]),
+        text: L.t("When unrelated apps crash in the same file, that file is the likely cause. Find out what installed {0} (often a driver, overlay or antivirus) and update or remove it.", "Når urelaterte apper krasjer i samme fil, er den filen sannsynlig årsak. Finn ut hva som installerte {0} (ofte en driver, et overlegg eller antivirus) og oppdater eller fjern det.", [mod]),
       });
     }
   }
@@ -131,7 +131,7 @@ function detectPatterns({ crashes, wakes = [], boots = [], sessions = [], temps 
   if (n >= 4 && topCount / n >= 0.6) {
     out.push({
       id: 'hour', strength: topCount / n,
-      title: L(`Most crashes happen around ${String(topHour).padStart(2, '0')}:00`, `De fleste krasj skjer rundt kl. ${String(topHour).padStart(2, '0')}:00`),
+      title: L.t("Most crashes happen around {0}:00", "De fleste krasj skjer rundt kl. {0}:00", [String(topHour).padStart(2, '0')]),
       text: L('Check scheduled tasks, backups or updates that run at that time.', 'Sjekk planlagte oppgaver, sikkerhetskopier eller oppdateringer som kjører på det tidspunktet.'),
     });
   }

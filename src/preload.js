@@ -123,6 +123,7 @@ contextBridge.exposeInMainWorld('fw', {
   pluginsExample: call('plugins:example'),
   pluginsFolder: call('plugins:folder'),
   getSettings: call('settings:get'),
+  i18nDict: call('i18n:dict'),
   setSettings: call('settings:set'),
   readLog: call('log:read'),
   openUrl: call('open:url'),

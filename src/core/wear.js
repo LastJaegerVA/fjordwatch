@@ -41,11 +41,11 @@ function assess(disk, list) {
   const p = project(list || []);
   const warnings = [];
   if (disk.ok === false) warnings.push(L('The drive reports that it is failing. Back up now and replace it.', 'Disken melder at den svikter. Ta sikkerhetskopi nå og bytt den.'));
-  if (disk.mediaErrors > 0) warnings.push(L(`${disk.mediaErrors} unrecoverable read/media error(s). Back up important files.`, `${disk.mediaErrors} uopprettelige lese-/mediefeil. Ta sikkerhetskopi av viktige filer.`));
+  if (disk.mediaErrors > 0) warnings.push(L.t("{0} unrecoverable read/media error(s). Back up important files.", "{0} uopprettelige lese-/mediefeil. Ta sikkerhetskopi av viktige filer.", [disk.mediaErrors]));
   const prev = (list || []).filter((r) => r.mediaErrors != null);
   if (prev.length >= 2 && prev[prev.length - 1].mediaErrors > prev[0].mediaErrors) warnings.push(L('Media errors are increasing — this drive is getting worse.', 'Antall mediefeil øker — disken blir dårligere.'));
-  if (disk.wearPct != null && disk.wearPct >= 90) warnings.push(L(`The drive has used ${disk.wearPct} % of its rated write endurance.`, `Disken har brukt ${disk.wearPct} % av den oppgitte skriveutholdenheten.`));
-  if (p && p.yearsLeft != null && p.yearsLeft < 2) warnings.push(L(`At the current rate it reaches its rated wear limit in about ${p.yearsLeft} year(s).`, `Med nåværende tempo når den slitasjegrensen om omtrent ${p.yearsLeft} år.`));
+  if (disk.wearPct != null && disk.wearPct >= 90) warnings.push(L.t("The drive has used {0} % of its rated write endurance.", "Disken har brukt {0} % av den oppgitte skriveutholdenheten.", [disk.wearPct]));
+  if (p && p.yearsLeft != null && p.yearsLeft < 2) warnings.push(L.t("At the current rate it reaches its rated wear limit in about {0} year(s).", "Med nåværende tempo når den slitasjegrensen om omtrent {0} år.", [p.yearsLeft]));
   return { projection: p, warnings };
 }
 

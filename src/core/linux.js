@@ -171,8 +171,8 @@ async function getOverview() {
 
   const warnings = [];
   if (size && avail / size < 0.1) warnings.push(L('Root partition is almost full (under 10 % free). Try “Clean package cache”.', 'Rotpartisjonen er nesten full (under 10 % ledig). Prøv «Rydd pakkehurtigbuffer».'));
-  for (const u of failedUnits) warnings.push(L(`Service ${u} has failed. See Problems for details.`, `Tjenesten ${u} har feilet. Se Problemer for detaljer.`));
-  for (const s of hot) warnings.push(L(`${s.name} is at ${s.value} °C, close to its limit.`, `${s.name} er på ${s.value} °C, nær grensen.`));
+  for (const u of failedUnits) warnings.push(L.t("Service {0} has failed. See Problems for details.", "Tjenesten {0} har feilet. Se Problemer for detaljer.", [u]));
+  for (const s of hot) warnings.push(L.t("{0} is at {1} °C, close to its limit.", "{0} er på {1} °C, nær grensen.", [s.name, s.value]));
   if (!snapTool) warnings.push(L('No snapshot tool (snapper or timeshift) found, so Fjordwatch cannot make a restore point before changes. Install snapper (Btrfs) or timeshift.', 'Fant ikke noe verktøy for øyeblikksbilder (snapper eller timeshift), så Fjordwatch kan ikke lage gjenopprettingspunkt før endringer. Installer snapper (Btrfs) eller timeshift.'));
 
   return {
@@ -180,9 +180,9 @@ async function getOverview() {
     rows: [
       [L('System', 'System'), `${osr.PRETTY_NAME || 'Linux'} · kernel ${kernel}`],
       [L('Processor', 'Prosessor'), cpu],
-      [L('Memory', 'Minne'), L(`${Math.round(mem.MemTotal / 1048576)} GB (${(mem.MemAvailable / 1048576).toFixed(1)} GB available)`, `${Math.round(mem.MemTotal / 1048576)} GB (${(mem.MemAvailable / 1048576).toFixed(1)} GB tilgjengelig)`)],
-      [L('Uptime', 'Oppetid'), L(`${uptimeH} hours`, `${uptimeH} timer`)],
-      [L('Root partition', 'Rotpartisjon'), size ? L(`${(avail / 1e9).toFixed(1)} GB free of ${(size / 1e9).toFixed(0)} GB`, `${(avail / 1e9).toFixed(1)} GB ledig av ${(size / 1e9).toFixed(0)} GB`) : '?'],
+      [L('Memory', 'Minne'), L.t("{0} GB ({1} GB available)", "{0} GB ({1} GB tilgjengelig)", [Math.round(mem.MemTotal / 1048576), (mem.MemAvailable / 1048576).toFixed(1)])],
+      [L('Uptime', 'Oppetid'), L.t("{0} hours", "{0} timer", [uptimeH])],
+      [L('Root partition', 'Rotpartisjon'), size ? L.t("{0} GB free of {1} GB", "{0} GB ledig av {1} GB", [(avail / 1e9).toFixed(1), (size / 1e9).toFixed(0)]) : '?'],
       [L('Snapshots', 'Øyeblikksbilder'), snapTool || L('not available', 'ikke tilgjengelig')],
     ],
     gpus, disks, sensors, warnings, failedUnits,
@@ -214,9 +214,9 @@ async function listUpdates() {
     if (helper) {
       const r = await run(helper, ['-Qua'], { timeout: 3 * 60 * 1000 });
       groups.push({
-        kind: 'aur', title: L(`AUR packages (${helper})`, `AUR-pakker (${helper})`),
+        kind: 'aur', title: L.t("AUR packages ({0})", "AUR-pakker ({0})", [helper]),
         items: parseArrowUpdates(r.stdout, 'aur', 'aur'),
-        note: L(`AUR packages are built from source and may ask questions, so run “${helper} -Sua” in a terminal to update them.`, `AUR-pakker bygges fra kildekode og kan stille spørsmål, så kjør «${helper} -Sua» i en terminal for å oppdatere dem.`),
+        note: L.t("AUR packages are built from source and may ask questions, so run “{0} -Sua” in a terminal to update them.", "AUR-pakker bygges fra kildekode og kan stille spørsmål, så kjør «{0} -Sua» i en terminal for å oppdatere dem.", [helper]),
         readOnly: true,
       });
     }
@@ -278,15 +278,15 @@ async function installUpdates(keys, log, onProgress = () => {}) {
       },
     });
     const ok = r.code === 0;
-    log(ok ? L('✔ System updated', '✔ Systemet er oppdatert') : L(`✖ System update failed (code ${r.code}): `, `✖ Systemoppdatering feilet (kode ${r.code}): `) + (r.stderr || r.stdout).trim().split('\n').slice(-3).join(' '));
+    log(ok ? L('✔ System updated', '✔ Systemet er oppdatert') : L.t("✖ System update failed (code {0}): ", "✖ Systemoppdatering feilet (kode {0}): ", [r.code]) + (r.stderr || r.stdout).trim().split('\n').slice(-3).join(' '));
     if (ok && /linux|mesa|systemd|firmware/.test(r.stdout)) log(L('ℹ The kernel or graphics stack was updated. Restart to use the new version.', 'ℹ Kjernen eller grafikkstakken ble oppdatert. Start på nytt for å bruke den nye versjonen.'));
     res.push({ id: 'pacman', title: L('System update (pacman -Syu)', 'Systemoppdatering (pacman -Syu)'), ok, code: r.code });
   }
   const flat = keys.filter((k) => k.startsWith('flatpak:')).map((k) => k.slice(8));
   if (flat.length) {
-    log(L(`Updating ${flat.length} Flatpak app(s)…`, `Oppdaterer ${flat.length} Flatpak-app(er)…`));
+    log(L.t("Updating {0} Flatpak app(s)…", "Oppdaterer {0} Flatpak-app(er)…", [flat.length]));
     const r = await run('flatpak', ['update', '-y', '--noninteractive', ...flat], { timeout: 60 * 60 * 1000 });
-    log(r.code === 0 ? L('✔ Flatpak apps updated', '✔ Flatpak-apper oppdatert') : L(`✖ Flatpak update failed (code ${r.code})`, `✖ Flatpak-oppdatering feilet (kode ${r.code})`));
+    log(r.code === 0 ? L('✔ Flatpak apps updated', '✔ Flatpak-apper oppdatert') : L.t("✖ Flatpak update failed (code {0})", "✖ Flatpak-oppdatering feilet (kode {0})", [r.code]));
     res.push({ id: 'flatpak', title: 'Flatpak: ' + flat.join(', '), ok: r.code === 0, code: r.code });
   }
   return res;
@@ -319,7 +319,7 @@ async function createRestorePoint(description, log) {
     log(L('Creating a Btrfs snapshot with snapper — enter your password in the dialog…', 'Lager et Btrfs-øyeblikksbilde med snapper — skriv inn passordet i dialogen…'));
     const r = await pkexec('snapper', ['-c', 'root', 'create', '--description', desc, '--cleanup-algorithm', 'number', '--print-number']);
     const ok = r.code === 0;
-    log(ok ? L(`✔ Snapshot #${r.stdout.trim()} created`, `✔ Øyeblikksbilde #${r.stdout.trim()} laget`) : `✖ snapper: ${r.stderr.trim().slice(0, 200)}`);
+    log(ok ? L.t("✔ Snapshot #{0} created", "✔ Øyeblikksbilde #{0} laget", [r.stdout.trim()]) : `✖ snapper: ${r.stderr.trim().slice(0, 200)}`);
     return { ok, method: 'snapper', id: ok ? (r.stdout.trim().match(/\d+/) || [null])[0] : null };
   }
   if (tool === 'timeshift') {
@@ -369,7 +369,7 @@ async function rollback(id, log) {
   }
   const n = parseInt(id, 10);
   if (!n) throw new Error('Invalid snapshot');
-  log(L(`Undoing all system file changes made after snapshot #${n}…`, `Angrer alle endringer i systemfiler gjort etter øyeblikksbilde #${n}…`));
+  log(L.t("Undoing all system file changes made after snapshot #{0}…", "Angrer alle endringer i systemfiler gjort etter øyeblikksbilde #{0}…", [n]));
   const r = await pkexec('snapper', ['-c', 'root', 'undochange', `${n}..0`], { timeout: 60 * 60 * 1000 });
   log(r.code === 0 ? L('✔ Changes undone. Restart the computer now.', '✔ Endringene er angret. Start datamaskinen på nytt nå.') : `✖ snapper: ${r.stderr.trim().slice(0, 300)}`);
   return { code: r.code };
@@ -556,12 +556,12 @@ async function setupChecks() {
       ok: snapperConfigured || hasTimeshift,
       installable: isPacman && fstype === 'btrfs' && !hasTimeshift && !snapperConfigured && !fs.existsSync('/.snapshots'),
       description: snapperConfigured || hasTimeshift
-        ? L(`Ready (${snapperConfigured ? 'snapper' : 'Timeshift'}).`, `Klar (${snapperConfigured ? 'snapper' : 'Timeshift'}).`)
+        ? L.t("Ready ({0}).", "Klar ({0}).", [snapperConfigured ? 'snapper' : 'Timeshift'])
         : fstype === 'btrfs'
           ? (fs.existsSync('/.snapshots')
             ? L('A /.snapshots folder already exists but snapper has no “root” config. Your distro may use another snapshot tool; set up snapper or Timeshift yourself so nothing is overwritten.', 'Det finnes allerede en /.snapshots-mappe, men snapper har ingen «root»-konfigurasjon. Distribusjonen din kan bruke et annet verktøy; sett opp snapper eller Timeshift selv så ingenting overskrives.')
             : L('Root is Btrfs, so Fjordwatch can install snapper and create a “root” config. Snapshots are cheap on Btrfs.', 'Rot er Btrfs, så Fjordwatch kan installere snapper og lage en «root»-konfigurasjon. Øyeblikksbilder er billige på Btrfs.'))
-          : L(`Root is ${fstype || 'not Btrfs'}. Install Timeshift (rsync mode) and set it up in its own window.`, `Rot er ${fstype || 'ikke Btrfs'}. Installer Timeshift (rsync-modus) og sett det opp i Timeshift-vinduet.`) },
+          : L.t("Root is {0}. Install Timeshift (rsync mode) and set it up in its own window.", "Rot er {1}. Installer Timeshift (rsync-modus) og sett det opp i Timeshift-vinduet.", [fstype || 'not Btrfs', fstype || 'ikke Btrfs']) },
   ];
   const pkgs = [
     ['pacman-contrib', 'checkupdates', L('Lets Fjordwatch check for updates without your password.', 'Lar Fjordwatch se etter oppdateringer uten passord.'), true],
@@ -576,7 +576,7 @@ async function setupInstall(id, log) {
   if (id.startsWith('pkg:')) {
     const pkg = id.slice(4);
     if (!/^(pacman-contrib|smartmontools|fwupd)$/.test(pkg)) throw new Error('Unknown package');
-    log(L(`Installing ${pkg} — enter your password in the dialog…`, `Installerer ${pkg} — skriv inn passordet i dialogen…`));
+    log(L.t("Installing {0} — enter your password in the dialog…", "Installerer {0} — skriv inn passordet i dialogen…", [pkg]));
     return pkexec('pacman', ['-S', '--needed', '--noconfirm', pkg], { timeout: 20 * 60 * 1000 });
   }
   if (id === 'snapshots') {
@@ -687,7 +687,7 @@ module.exports = {
     if (!(await exists('flatpak'))) return [];
     log(L('Updating Flatpak apps…', 'Oppdaterer Flatpak-apper…'));
     const r = await run('flatpak', ['update', '-y', '--noninteractive'], { timeout: 60 * 60 * 1000 });
-    log(r.code === 0 ? L('✔ Flatpak apps updated', '✔ Flatpak-apper oppdatert') : L(`✖ Flatpak update failed (code ${r.code})`, `✖ Flatpak-oppdatering feilet (kode ${r.code})`));
+    log(r.code === 0 ? L('✔ Flatpak apps updated', '✔ Flatpak-apper oppdatert') : L.t("✖ Flatpak update failed (code {0})", "✖ Flatpak-oppdatering feilet (kode {0})", [r.code]));
     return [{ id: 'flatpak', title: L('Flatpak apps', 'Flatpak-apper'), ok: r.code === 0 }];
   },
   getUpdateHistory,

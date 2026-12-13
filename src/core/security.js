@@ -33,9 +33,9 @@ $bl = Get-CimInstance -Namespace root/CIMV2/Security/MicrosoftVolumeEncryption -
   const av = (s.Av || []).filter(Boolean);
   return [
     { id: 'av', label: L('Antivirus', 'Antivirus'), ok: s.DefenderOn ? s.RealTime : av.length > 0 ? null : false,
-      detail: s.DefenderOn ? (s.RealTime ? L(`Microsoft Defender is on (definitions ${s.SigAgeDays} day(s) old).`, `Microsoft Defender er på (definisjoner ${s.SigAgeDays} dag(er) gamle).`) : L('Defender real-time protection is OFF.', 'Defender sanntidsbeskyttelse er AV.')) : av.length ? L(`Antivirus: ${av.join(', ')}`, `Antivirus: ${av.join(', ')}`) : L('No antivirus found.', 'Fant ikke noe antivirus.') },
+      detail: s.DefenderOn ? (s.RealTime ? L.t("Microsoft Defender is on (definitions {0} day(s) old).", "Microsoft Defender er på (definisjoner {0} dag(er) gamle).", [s.SigAgeDays]) : L('Defender real-time protection is OFF.', 'Defender sanntidsbeskyttelse er AV.')) : av.length ? L.t("Antivirus: {0}", "Antivirus: {0}", [av.join(', ')]) : L('No antivirus found.', 'Fant ikke noe antivirus.') },
     { id: 'fw', label: L('Firewall', 'Brannmur'), ok: fw.length ? fwOff.length === 0 : null,
-      detail: !fw.length ? L('Could not read the firewall status.', 'Klarte ikke å lese brannmurstatus.') : fwOff.length ? L(`Off for: ${fwOff.join(', ')}`, `Av for: ${fwOff.join(', ')}`) : L('On for all network profiles.', 'På for alle nettverksprofiler.') },
+      detail: !fw.length ? L('Could not read the firewall status.', 'Klarte ikke å lese brannmurstatus.') : fwOff.length ? L.t("Off for: {0}", "Av for: {0}", [fwOff.join(', ')]) : L('On for all network profiles.', 'På for alle nettverksprofiler.') },
     { id: 'sb', label: 'Secure Boot', ok: s.SecureBoot === 1 ? true : s.SecureBoot === 0 ? false : null,
       detail: s.SecureBoot === 1 ? L('On.', 'På.') : s.SecureBoot === 0 ? L('Off. Some anti-cheat systems and Windows 11 features need it.', 'Av. Noen anti-juks-systemer og Windows 11-funksjoner krever det.') : L('Unknown (legacy BIOS mode?).', 'Ukjent (eldre BIOS-modus?).') },
     { id: 'uac', label: L('User Account Control', 'Brukerkontokontroll'), ok: s.Uac !== 0, detail: s.Uac === 0 ? L('UAC is turned off — every program runs with full rights.', 'UAC er slått av — alle programmer kjører med fulle rettigheter.') : L('On.', 'På.') },
@@ -61,7 +61,7 @@ async function checksLinux() {
   try { const c = fs.readFileSync('/etc/ssh/sshd_config', 'utf8'); const m = c.match(/^\s*PermitRootLogin\s+(\S+)/m); rootLogin = m ? m[1] : null; } catch {}
   const clam = await exists('clamscan');
   return [
-    { id: 'fw', label: L('Firewall', 'Brannmur'), ok: fws.length > 0, detail: fws.length ? L(`Active: ${fws.join(', ')}`, `Aktiv: ${fws.join(', ')}`) : L('No firewall service is active. CachyOS ships ufw: `sudo systemctl enable --now ufw`', 'Ingen brannmurtjeneste er aktiv. CachyOS har ufw: `sudo systemctl enable --now ufw`') },
+    { id: 'fw', label: L('Firewall', 'Brannmur'), ok: fws.length > 0, detail: fws.length ? L.t("Active: {0}", "Aktiv: {0}", [fws.join(', ')]) : L('No firewall service is active. CachyOS ships ufw: `sudo systemctl enable --now ufw`', 'Ingen brannmurtjeneste er aktiv. CachyOS har ufw: `sudo systemctl enable --now ufw`') },
     { id: 'sb', label: 'Secure Boot', ok: sb === true ? true : sb === false ? null : null, detail: sb === true ? L('On.', 'På.') : sb === false ? L('Off (normal for most Linux setups).', 'Av (vanlig for de fleste Linux-oppsett).') : L('Unknown.', 'Ukjent.') },
     { id: 'enc', label: L('Disk encryption (LUKS)', 'Diskkryptering (LUKS)'), ok: luks ? true : null, detail: luks ? L('An encrypted volume is in use.', 'Et kryptert volum er i bruk.') : L('Not encrypted. Optional on a desktop; recommended on laptops.', 'Ikke kryptert. Valgfritt på stasjonær PC; anbefalt på bærbar.') },
     { id: 'ssh', label: L('SSH server', 'SSH-server'), ok: !sshd ? true : rootLogin === 'yes' ? false : null, detail: !sshd ? L('Not running.', 'Kjører ikke.') : rootLogin === 'yes' ? L('Running and allows root login with a password. Set PermitRootLogin no.', 'Kjører og tillater root-innlogging med passord. Sett PermitRootLogin no.') : L('Running. Make sure you use keys, not passwords.', 'Kjører. Sørg for å bruke nøkler, ikke passord.') },
@@ -141,7 +141,7 @@ async function startupFindings(items) {
       if (SUSPICIOUS_PATH.test(exe)) reasons.push(L('runs from a temporary or hidden folder', 'kjører fra en midlertidig eller skjult mappe'));
       if (/\.(vbs|js|ps1|bat|cmd)$/i.test(exe) || /powershell.*-enc|mshta|wscript|regsvr32/i.test(it.detail)) reasons.push(L('starts a script', 'starter et skript'));
       if (sig && sig.st === 'NotSigned') notes.push(L('not digitally signed (common for small apps)', 'ikke digitalt signert (vanlig for små apper)'));
-      else if (sig && sig.st && sig.st !== 'Valid') reasons.push(L(`signature is ${sig.st}`, `signaturen er ${sig.st}`));
+      else if (sig && sig.st && sig.st !== 'Valid') reasons.push(L.t("signature is {0}", "signaturen er {0}", [sig.st]));
       out.push({ ...it, signer: sig ? sig.by : '', reasons, notes, suspicious: reasons.length > 0 });
     }
   } else {

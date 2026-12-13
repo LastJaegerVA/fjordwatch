@@ -41,7 +41,7 @@ async function runCheckup(deps) {
       } else if (id === 'crashes') {
         const cases = await deps.scanCrashes();
         const open = cases.filter((c) => c.status === 'new');
-        ok(id, open.length ? L(`${open.length} crash case(s) need attention`, `${open.length} krasjsak(er) trenger oppmerksomhet`) : L('No new crashes', 'Ingen nye krasj'), null, !open.length);
+        ok(id, open.length ? L.t("{0} crash case(s) need attention", "{0} krasjsak(er) trenger oppmerksomhet", [open.length]) : L('No new crashes', 'Ingen nye krasj'), null, !open.length);
         for (const c of open) todo.push({ title: L('Crash: ', 'Krasj: ') + c.title, detail: L('The crash assistant has a step-by-step plan for it.', 'Krasjassistenten har en plan steg for steg for det.'), tab: 'crashes' });
       } else if (id === 'sensors') {
         const r = await deps.sensors();
@@ -52,22 +52,22 @@ async function runCheckup(deps) {
         const s = await deps.security();
         const bad = (s.checks || []).filter((c) => c.ok === false);
         const sus = (s.startup || []).filter((x) => x.suspicious);
-        ok(id, bad.length || sus.length ? L(`${bad.length + sus.length} security issue(s)`, `${bad.length + sus.length} sikkerhetsproblem(er)`) : L('Security looks good', 'Sikkerheten ser bra ut'), null, !bad.length && !sus.length);
+        ok(id, bad.length || sus.length ? L.t("{0} security issue(s)", "{0} sikkerhetsproblem(er)", [bad.length + sus.length]) : L('Security looks good', 'Sikkerheten ser bra ut'), null, !bad.length && !sus.length);
         for (const c of bad) todo.push({ title: c.label, detail: c.detail, tab: 'security' });
         for (const x of sus) todo.push({ title: L('Suspicious startup item: ', 'Mistenkelig oppstartsoppføring: ') + x.name, detail: (x.reasons || []).join(', '), tab: 'security' });
       } else if (id === 'disks') {
         const disks = await deps.diskWear();
         const warn = disks.filter((d) => (d.warnings || []).length);
-        ok(id, warn.length ? L(`${warn.length} disk(s) need attention`, `${warn.length} disk(er) trenger oppmerksomhet`) : L(`${disks.length} disk(s) healthy`, `${disks.length} disk(er) i god stand`), null, !warn.length);
+        ok(id, warn.length ? L.t("{0} disk(s) need attention", "{0} disk(er) trenger oppmerksomhet", [warn.length]) : L.t("{0} disk(s) healthy", "{0} disk(er) i god stand", [disks.length]), null, !warn.length);
         for (const d of warn) todo.push({ title: d.name || d.id, detail: d.warnings.join(' '), tab: 'overview' });
       } else if (id === 'firmware') {
         const f = await deps.firmware();
         const alerts = ((f && f.items) || []).filter((x) => x.outdated);
         for (const a of alerts) todo.push({ title: `${a.name}: ${a.device || ''}`.trim(), detail: [a.current && a.latest ? `${a.current} → ${a.latest}` : '', a.note].filter(Boolean).join('. '), tab: 'overview', url: a.url || null });
         const gpu = deps.gpuDriver ? await deps.gpuDriver().catch(() => null) : null;
-        if (gpu && gpu.outdated) todo.push({ title: L(`New graphics driver: ${gpu.latest}`, `Ny grafikkdriver: ${gpu.latest}`), detail: L(`${gpu.gpu}: you have ${gpu.installed}. AMD drivers are installed with AMD Software (Adrenalin), not Windows Update.`, `${gpu.gpu}: du har ${gpu.installed}. AMD-drivere installeres med AMD Software (Adrenalin), ikke Windows Update.`), url: gpu.url || null });
+        if (gpu && gpu.outdated) todo.push({ title: L.t("New graphics driver: {0}", "Ny grafikkdriver: {0}", [gpu.latest]), detail: L.t("{0}: you have {1}. AMD drivers are installed with AMD Software (Adrenalin), not Windows Update.", "{0}: du har {1}. AMD-drivere installeres med AMD Software (Adrenalin), ikke Windows Update.", [gpu.gpu, gpu.installed]), url: gpu.url || null });
         const n = alerts.length + (gpu && gpu.outdated ? 1 : 0);
-        ok(id, n ? L(`${n} firmware or driver notice(s)`, `${n} merknad(er) om fastvare eller driver`) : L('BIOS, firmware and graphics driver checked', 'BIOS, fastvare og grafikkdriver sjekket'), null, !n);
+        ok(id, n ? L.t("{0} firmware or driver notice(s)", "{0} merknad(er) om fastvare eller driver", [n]) : L('BIOS, firmware and graphics driver checked', 'BIOS, fastvare og grafikkdriver sjekket'), null, !n);
       } else if (id === 'speed') {
         const a = await deps.advice();
         const findings = ((a && a.findings) || []).filter((f) => !f.dismissed);
@@ -78,7 +78,7 @@ async function runCheckup(deps) {
             if (r.code === 0) changed++; else todo.push({ title: f.title, detail: f.detail, tab: 'optimise' });
           } else if (f.impact !== 'low') todo.push({ title: f.title, detail: f.detail, tab: 'optimise' });
         }
-        ok(id, changed ? L(`${changed} setting(s) improved`, `${changed} innstilling(er) forbedret`) : L('Performance settings checked', 'Ytelsesinnstillinger sjekket'));
+        ok(id, changed ? L.t("{0} setting(s) improved", "{0} innstilling(er) forbedret", [changed]) : L('Performance settings checked', 'Ytelsesinnstillinger sjekket'));
       } else if (id === 'clean') {
         for (const fx of win ? ['win.temp'] : ['linux.paccache', 'linux.journal']) {
           const r = await deps.runFix(fx);
@@ -88,7 +88,7 @@ async function runCheckup(deps) {
         const sets = await deps.backupSets();
         if (!sets.length) { ok(id, L('No backups set up (optional)', 'Ingen sikkerhetskopier satt opp (valgfritt)')); continue; }
         for (const s of sets) {
-          try { await deps.runBackup(s.id); ok(id, L(`Backup “${s.name}”`, `Sikkerhetskopi «${s.name}»`)); } catch (e) { ok(id, L(`Backup “${s.name}”`, `Sikkerhetskopi «${s.name}»`), e.message, false); }
+          try { await deps.runBackup(s.id); ok(id, L.t("Backup “{0}”", "Sikkerhetskopi «{0}»", [s.name])); } catch (e) { ok(id, L.t("Backup “{0}”", "Sikkerhetskopi «{0}»", [s.name]), e.message, false); }
         }
       } else if (id === 'updates') {
         const u = await deps.listUpdates();
@@ -98,7 +98,7 @@ async function runCheckup(deps) {
         if (r.aborted) { ok(id, label, L('Stopped: no restore point could be made, so nothing was installed.', 'Stoppet: kunne ikke lage gjenopprettingspunkt, så ingenting ble installert.'), false); continue; }
         const res = r.results || [];
         const failed = res.filter((x) => !x.ok);
-        ok(id, L(`${res.length - failed.length} of ${res.length} update(s) installed`, `${res.length - failed.length} av ${res.length} oppdatering(er) installert`), null, !failed.length);
+        ok(id, L.t("{0} of {1} update(s) installed", "{0} av {1} oppdatering(er) installert", [res.length - failed.length, res.length]), null, !failed.length);
         for (const f of failed) {
           if (f.autoSkipped && !f.manual) continue; // winget can never update it; it is skipped from now on
           todo.push({ title: (f.autoSkipped ? L('Update by hand: ', 'Oppdater manuelt: ') : L('Update failed: ', 'Oppdatering feilet: ')) + (f.title || f.id), detail: f.manual || f.reason || L('See Activity for details.', 'Se Aktivitet for detaljer.'), tab: 'updates' });
@@ -111,7 +111,7 @@ async function runCheckup(deps) {
           if (r.next) { todo.unshift({ title: deps.fixLabel(r.next), detail: r.note, fix: r.next }); restart = true; }
         }
         const h = await deps.health().catch(() => null);
-        if (h) ok(id, L(`PC health: ${h.score}/100 (${h.label})`, `PC-helse: ${h.score}/100 (${h.label})`));
+        if (h) ok(id, L.t("PC health: {0}/100 ({1})", "PC-helse: {0}/100 ({1})", [h.score, h.label]));
       }
     } catch (e) {
       ok(id, label, e.message, false);
@@ -119,7 +119,7 @@ async function runCheckup(deps) {
     }
   }
   if (restart) todo.unshift({ title: L('Restart the PC', 'Start PC-en på nytt'), detail: L('Some updates or repairs finish during a restart.', 'Noen oppdateringer eller reparasjoner fullføres ved omstart.') });
-  log(L(`✔ Do everything: finished. ${done.filter((d) => d.ok).length} of ${done.length} OK, ${todo.length} thing(s) for you.`, `✔ Gjør alt: ferdig. ${done.filter((d) => d.ok).length} av ${done.length} OK, ${todo.length} ting til deg.`));
+  log(L.t("✔ Do everything: finished. {0} of {1} OK, {2} thing(s) for you.", "✔ Gjør alt: ferdig. {0} av {1} OK, {2} ting til deg.", [done.filter((d) => d.ok).length, done.length, todo.length]));
   return { done, todo, restart, time: new Date().toISOString() };
 }
 

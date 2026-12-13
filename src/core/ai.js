@@ -1,13 +1,13 @@
 // Optional "Ask Claude" diagnosis. Sends the problem report the user has
 // already seen to the Anthropic API with the user's own key.
-const { L, getLang } = require('./i18n');
+const { L, getLang, LANGS } = require('./i18n');
 
 const API = 'https://api.anthropic.com/v1/messages';
 const DEFAULT_MODEL = 'claude-sonnet-5-5';
 const MAX_REPORT = 24000;
 
 function buildPrompt(report, question) {
-  const nb = getLang() === 'nb';
+  const lang = LANGS.find((l) => l.code === getLang()) || LANGS[0];
   const system = [
     'You are a careful PC troubleshooting expert helping a home user.',
     'You get a diagnostic report from Fjordwatch, a PC maintenance app (Windows or Linux).',
@@ -16,7 +16,7 @@ function buildPrompt(report, question) {
     'Say clearly when the evidence is weak. Never recommend registry hacks, disabling security features or random "optimizer" tools.',
     'Do not invent facts that are not in the report; if you need more information, say what to check.',
     'Keep it under 400 words. Use short headings and bullet points.',
-    nb ? 'Answer in Norwegian (bokmål).' : 'Answer in English.',
+    `Answer in ${lang.code === 'nb' ? 'Norwegian (bokmål)' : lang.code === 'en' ? 'English' : lang.name}.`,
   ].join(' ');
   const user = `${question ? 'Question from the user: ' + question + '\n\n' : ''}Fjordwatch report:\n\n${report.slice(0, MAX_REPORT)}`;
   return { system, user };

@@ -300,6 +300,9 @@ const NB = {
   "Nothing suspicious among {n} startup programs.": "Ingenting mistenkelig blant {n} oppstartsprogrammer.",
   "Off.": "Av.",
   "On. Open this address on your phone (same Wi-Fi):": "På. Åpne denne adressen på telefonen (samme Wi-Fi):",
+  "From anywhere, with Tailscale on the phone:": "Fra hvor som helst, med Tailscale på telefonen:",
+  "To see it away from home too: install Tailscale on this PC and on your phone and sign in to both with the same account. The address appears here.": "For å se den borte fra hjemmet også: installer Tailscale på denne PC-en og på telefonen, og logg inn med samme konto på begge. Adressen dukker opp her.",
+  "On iPhone: open the address in Safari, tap Share → Add to Home Screen, and it opens like an app.": "På iPhone: åpne adressen i Safari, trykk Del → Legg til på Hjem-skjerm, så åpnes den som en app.",
   "One network": "Ett nettverk",
   "Open": "Åpne",
   "Open Fjordlock": "Åpne Fjordlock",
@@ -679,11 +682,16 @@ Object.assign(NB, {
  "Open": "Åpne"
 });
 
+// English and Norwegian live here; every other language is loaded from
+// src/locales/<code>.json (keyed by the English text) through the main process.
 let LANG = 'en';
-function setLang(l) { LANG = l === 'nb' ? 'nb' : 'en'; document.documentElement.lang = LANG === 'nb' ? 'nb' : 'en'; }
+let DICT = null;
+function setLang(l, dict) { LANG = l || 'en'; DICT = dict || null; document.documentElement.lang = LANG; }
 function lang() { return LANG; }
+// Locale for dates and numbers: the system's for English, otherwise the chosen language.
+function locale() { return LANG === 'en' ? undefined : LANG === 'nb' ? 'nb-NO' : LANG === 'pt' ? 'pt-BR' : LANG; }
 function t(s, vars) {
-  let out = (LANG === 'nb' && NB[s]) || s;
+  let out = LANG === 'en' ? s : LANG === 'nb' ? NB[s] || s : (DICT && DICT[s]) || s;
   if (vars) for (const [k, v] of Object.entries(vars)) out = out.split('{' + k + '}').join(String(v));
   return out;
 }
@@ -752,6 +760,6 @@ Object.assign(NB, {
 });
 Object.assign(NB, {
  "Extensive": "Grundig",
- "Everything, harder and longer than MemTest86: all 14 tests (including the 5 that MemTest86 does not have), 6 passes, a 10-minute bit fade, as much memory as Windows allows and every CPU thread.": "Alt, hardere og lenger enn MemTest86: alle 14 testene (også de 5 som MemTest86 ikke har), 6 runder, 10 minutters bitfading, så mye minne som Windows tillater og alle CPU-tråder.",
+ "Everything, harder and longer than MemTest86: all 14 tests (including the 5 that MemTest86 does not have), 6 passes, a 10-minute bit fade, as much memory as Windows allows and up to 16 CPU threads.": "Alt, hardere og lenger enn MemTest86: alle 14 testene (også de 5 som MemTest86 ikke har), 6 runder, 10 minutters bitfading, så mye minne som Windows tillater og opptil 16 CPU-tråder.",
  "Not in MemTest86": "Ikke i MemTest86"
 });

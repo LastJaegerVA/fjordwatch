@@ -33,14 +33,14 @@ function backupSets() { return io.getSettings().backupSets || []; }
 async function runBackupSet(id, log, onProgress) {
   const set = backupSets().find((s) => s.id === id);
   if (!set) throw new Error('Unknown backup');
-  if (!set.dest || !fs.existsSync(set.dest)) throw new Error(L(`The destination ${set.dest || ''} is not available. Is the drive connected?`, `Målet ${set.dest || ''} er ikke tilgjengelig. Er disken koblet til?`));
+  if (!set.dest || !fs.existsSync(set.dest)) throw new Error(L.t("The destination {0} is not available. Is the drive connected?", "Målet {0} er ikke tilgjengelig. Er disken koblet til?", [set.dest || '']));
   const setDir = path.join(set.dest, 'Fjordwatch Backups', backup.safeName(set.name));
-  log(L(`Backup “${set.name}” started…`, `Sikkerhetskopi «${set.name}» startet…`));
+  log(L.t("Backup “{0}” started…", "Sikkerhetskopi «{0}» startet…", [set.name]));
   const r = await backup.runBackup({ setDir, sources: set.sources.map((p) => ({ label: path.basename(p) || p, path: p })), keep: set.keep || 10, onProgress });
   const mb = (b) => Math.round(b / 1048576);
-  log(L(`✔ Backup “${set.name}”: ${r.files} files, ${mb(r.bytesCopied)} MB copied, ${r.linked} unchanged${r.errors.length ? `, ${r.errors.length} error(s)` : ''}.`, `✔ Sikkerhetskopi «${set.name}»: ${r.files} filer, ${mb(r.bytesCopied)} MB kopiert, ${r.linked} uendret${r.errors.length ? `, ${r.errors.length} feil` : ''}.`));
+  log(L.t("✔ Backup “{0}”: {1} files, {2} MB copied, {3} unchanged{4}.", "✔ Sikkerhetskopi «{0}»: {1} filer, {2} MB kopiert, {3} uendret{5}.", [set.name, r.files, mb(r.bytesCopied), r.linked, r.errors.length ? `, ${r.errors.length} error(s)` : '', r.errors.length ? `, ${r.errors.length} feil` : '']));
   if (r.linkFallback) log(L('ℹ The backup drive does not support hard links (FAT/exFAT), so every snapshot is a full copy. Format it as NTFS, ext4 or Btrfs to save space.', 'ℹ Backupdisken støtter ikke harde lenker (FAT/exFAT), så hvert øyeblikksbilde er en full kopi. Formater den som NTFS, ext4 eller Btrfs for å spare plass.'));
-  io.recordAction({ type: 'backup', title: L(`Backup: ${set.name}`, `Sikkerhetskopi: ${set.name}`), ok: !r.errors.length });
+  io.recordAction({ type: 'backup', title: L.t("Backup: {0}", "Sikkerhetskopi: {0}", [set.name]), ok: !r.errors.length });
   io.updateBackupSet(id, { lastRun: new Date().toISOString(), lastResult: { files: r.files, bytesCopied: r.bytesCopied, errors: r.errors.length } });
   return r;
 }
@@ -76,12 +76,12 @@ async function backupSaves(log, reason) {
   if (!list.length) return { games: 0 };
   const sources = [];
   for (const g of list) {
-    if (g.bytes > 5 * 1073741824) { log(L(`Skipped ${g.name}: saves are over 5 GB.`, `Hoppet over ${g.name}: lagringene er over 5 GB.`)); continue; }
+    if (g.bytes > 5 * 1073741824) { log(L.t("Skipped {0}: saves are over 5 GB.", "Hoppet over {0}: lagringene er over 5 GB.", [g.name])); continue; }
     g.paths.forEach((p, i) => sources.push({ label: backup.safeName(g.name) + (g.paths.length > 1 ? ` (${i + 1})` : ''), path: p }));
   }
   const r = await backup.runBackup({ setDir: path.join(dest, 'Fjordwatch Game Saves'), sources, keep: 20, maxFileBytes: 2 * 1073741824 });
-  log(L(`✔ Game saves backed up (${list.length} games${reason ? ', ' + reason : ''}).`, `✔ Spillagringer sikkerhetskopiert (${list.length} spill${reason ? ', ' + reason : ''}).`));
-  io.recordAction({ type: 'backup', title: L(`Game saves (${list.length} games)`, `Spillagringer (${list.length} spill)`), ok: !r.errors.length });
+  log(L.t("✔ Game saves backed up ({0} games{1}).", "✔ Spillagringer sikkerhetskopiert ({0} spill{1}).", [list.length, reason ? ', ' + reason : '']));
+  io.recordAction({ type: 'backup', title: L.t("Game saves ({0} games)", "Spillagringer ({0} spill)", [list.length]), ok: !r.errors.length });
   return { games: list.length, files: r.files, dir: r.dir };
 }
 
@@ -261,7 +261,7 @@ async function hardwareNow() {
   const hist = DEMO ? [{ fans: { 'Motherboard CHA_FAN1': 820 }, gpuW: 355, cpuW: 140 }] : io.readJsonl('temps.jsonl', 20000).filter((x) => Date.now() - x.t < 7 * 864e5);
   const psu = io.getSettings().psuWatts || 0;
   const warnings = hardware.fanWarnings(now, hist);
-  for (const chip of now.unreadable || []) warnings.push(L(`Fan speeds from ${chip} (the motherboard) cannot be read right now: it reports 0 RPM for every fan. Usually a sensor reading problem, not stopped fans. Fan warnings for those fans are off until the readings work again.`, `Viftehastigheter fra ${chip} (hovedkortet) kan ikke leses nå: den viser 0 RPM for alle vifter. Som regel et sensorproblem, ikke stoppede vifter. Viftevarsler for disse er av til målingene virker igjen.`));
+  for (const chip of now.unreadable || []) warnings.push(L.t("Fan speeds from {0} (the motherboard) cannot be read right now: it reports 0 RPM for every fan. Usually a sensor reading problem, not stopped fans. Fan warnings for those fans are off until the readings work again.", "Viftehastigheter fra {0} (hovedkortet) kan ikke leses nå: den viser 0 RPM for alle vifter. Som regel et sensorproblem, ikke stoppede vifter. Viftevarsler for disse er av til målingene virker igjen.", [chip]));
   return { ...now, warnings, power: hardware.powerSummary(now, hist, psu), psuWatts: psu, rawPower: now.power, gpuFanStopped: hardware.gpuFanStopped(now) };
 }
 

@@ -42,7 +42,7 @@ function parseWingetTable(text) {
 async function setAppSkipped(id, skip, log) {
   if (!/^[\w.+-]{1,128}$/.test(id)) throw new Error('Bad id');
   const r = await run('winget', ['pin', skip ? 'add' : 'remove', '--id', id, '--exact', '--accept-source-agreements', '--disable-interactivity'], { timeout: 120000 });
-  log(r.code === 0 ? (skip ? L(`Skipping ${id} in app updates (winget pin).`, `Hopper over ${id} i appoppdateringer (winget pin).`) : L(`${id} is included in app updates again.`, `${id} er med i appoppdateringer igjen.`)) : `winget pin: ${(r.stdout + r.stderr).trim().split('\n').pop()}`);
+  log(r.code === 0 ? (skip ? L.t("Skipping {0} in app updates (winget pin).", "Hopper over {0} i appoppdateringer (winget pin).", [id]) : L.t("{0} is included in app updates again.", "{0} er med i appoppdateringer igjen.", [id])) : `winget pin: ${(r.stdout + r.stderr).trim().split('\n').pop()}`);
   return { code: r.code };
 }
 
@@ -78,21 +78,21 @@ async function installAppUpdates(ids, log, onProgress = () => {}) {
   const results = [];
   for (const [i, id] of ids.entries()) {
     onProgress({ phase: 'install', n: i + 1, total: ids.length, item: id, label: L('Updating apps…', 'Oppdaterer apper…') });
-    log(L(`Updating ${id} with winget…`, `Oppdaterer ${id} med winget…`));
+    log(L.t("Updating {0} with winget…", "Oppdaterer {0} med winget…", [id]));
     const r = await run('winget', [
       'upgrade', '--id', id, '--exact', '--silent',
       '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity',
     ], { timeout: 30 * 60 * 1000 });
     const ok = r.code === 0;
     const err = ok ? null : wingetError(r.code);
-    log(ok ? L(`✔ ${id} updated`, `✔ ${id} oppdatert`) : L(`✖ ${id} failed (${err.hex})`, `✖ ${id} feilet (${err.hex})`) + (err.reason ? ': ' + err.reason : ''));
+    log(ok ? L.t("✔ {0} updated", "✔ {0} oppdatert", [id]) : L.t("✖ {0} failed ({1})", "✖ {0} feilet ({1})", [id, err.hex]) + (err.reason ? ': ' + err.reason : ''));
     // Codes that will fail every time: leave the app out of future updates (a winget pin,
     // undone under Updates → Skipped apps) instead of failing on every run.
     let autoSkipped = false;
     if (err && err.skip) {
       const pr = await setAppSkipped(id, true, log).catch(() => ({ code: -1 }));
       autoSkipped = pr.code === 0;
-      if (autoSkipped) log(L(`${id} is now skipped in app updates, because winget cannot update it. ${err.manual || ''}`, `${id} hoppes nå over i appoppdateringer, fordi winget ikke kan oppdatere den. ${err.manual || ''}`).trim());
+      if (autoSkipped) log(L.t("{0} is now skipped in app updates, because winget cannot update it. {1}", "{0} hoppes nå over i appoppdateringer, fordi winget ikke kan oppdatere den. {1}", [id, err.manual || '']).trim());
     }
     results.push({ id, title: id, ok, code: r.code, hex: err && err.hex, reason: err && err.reason, manual: err && err.manual, canSkip: !ok && !autoSkipped, autoSkipped });
   }
@@ -108,7 +108,7 @@ async function installAppUpdates(ids, log, onProgress = () => {}) {
       res.ok = false; res.selfUpdating = true; res.autoSkipped = pr.code === 0;
       res.reason = L('The installer finished, but winget still sees the old version. The app updates itself (open it and check its own settings for updates), so winget cannot keep track of it.', 'Installasjonen ble ferdig, men winget ser fortsatt den gamle versjonen. Appen oppdaterer seg selv (åpne den og se etter oppdateringer i dens egne innstillinger), så winget klarer ikke å holde styr på den.');
       res.manual = L('Check for updates inside the app itself.', 'Se etter oppdateringer inne i selve appen.');
-      log(L(`${id}: winget still sees the old version after updating, so it updates itself. Skipped in app updates from now on.`, `${id}: winget ser fortsatt den gamle versjonen etter oppdatering, så den oppdaterer seg selv. Hoppes over i appoppdateringer fra nå av.`));
+      log(L.t("{0}: winget still sees the old version after updating, so it updates itself. Skipped in app updates from now on.", "{0}: winget ser fortsatt den gamle versjonen etter oppdatering, så den oppdaterer seg selv. Hoppes over i appoppdateringer fra nå av.", [id]));
     }
   }
   return results;
@@ -152,7 +152,7 @@ async function listWindowsUpdates() {
 async function installWindowsUpdates(ids, log) {
   if (!ids.length) return [];
   const list = ids.map((i) => `'${String(i).replace(/[^0-9a-fA-F-]/g, '')}'`).join(',');
-  log(L(`Installing ${ids.length} Windows Update item(s) — approve the administrator prompt…`, `Installerer ${ids.length} Windows Update-element(er) — godkjenn administratorspørsmålet…`));
+  log(L.t("Installing {0} Windows Update item(s) — approve the administrator prompt…", "Installerer {0} Windows Update-element(er) — godkjenn administratorspørsmålet…", [ids.length]));
   const r = await psElevated(`
 $want = @(${list})
 $s = New-Object -ComObject Microsoft.Update.Session
@@ -174,7 +174,7 @@ if ($coll.Count -gt 0) {
     if (p[0] === 'REBOOT') reboot = p[1] === 'True';
   }
   if (r.code === 1223) log(L('✖ Administrator permission was not granted.', '✖ Administratortillatelse ble ikke gitt.'));
-  for (const x of results) log(x.ok ? `✔ ${x.title}` : L(`✖ Failed: ${x.title} (result ${x.code})`, `✖ Feilet: ${x.title} (resultat ${x.code})`));
+  for (const x of results) log(x.ok ? `✔ ${x.title}` : L.t("✖ Failed: {0} (result {1})", "✖ Feilet: {0} (resultat {1})", [x.title, x.code]));
   if (reboot) log(L('ℹ Restart Windows to finish installing.', 'ℹ Start Windows på nytt for å fullføre installasjonen.'));
   return results.length ? results : ids.map((id) => ({ id, title: id, ok: false, code: r.code }));
 }
@@ -244,9 +244,9 @@ $sys = Get-PSDrive -Name ($env:SystemDrive.TrimEnd(':'))
     rows: [
       [L('System', 'System'), info.OS],
       [L('Processor', 'Prosessor'), info.CPU],
-      [L('Memory', 'Minne'), L(`${info.RAMGB} GB (${info.FreeRAMGB} GB free)`, `${info.RAMGB} GB (${info.FreeRAMGB} GB ledig)`)],
-      [L('Uptime', 'Oppetid'), L(`${info.UptimeH} hours`, `${info.UptimeH} timer`)],
-      [L('System drive', 'Systemdisk'), L(`${info.SysFreeGB} GB free of ${Math.round(total)} GB`, `${info.SysFreeGB} GB ledig av ${Math.round(total)} GB`)],
+      [L('Memory', 'Minne'), L.t("{0} GB ({1} GB free)", "{0} GB ({1} GB ledig)", [info.RAMGB, info.FreeRAMGB])],
+      [L('Uptime', 'Oppetid'), L.t("{0} hours", "{0} timer", [info.UptimeH])],
+      [L('System drive', 'Systemdisk'), L.t("{0} GB free of {1} GB", "{0} GB ledig av {1} GB", [info.SysFreeGB, Math.round(total)])],
     ],
     gpus,
     disks: (info.Disks || []).map((d) => ({ name: d.Name, detail: `${d.Type}, ${d.SizeGB} GB`, health: d.Health, ok: d.Health === 'Healthy' })),
@@ -256,7 +256,7 @@ $sys = Get-PSDrive -Name ($env:SystemDrive.TrimEnd(':'))
     warnings: [
       ...(freePct < 0.1 ? [L('System drive is almost full (under 10 % free). Try “Clean temporary files”.', 'Systemdisken er nesten full (under 10 % ledig). Prøv «Rydd midlertidige filer».')] : []),
       ...(info.UptimeH > 24 * 14 ? [L('Windows has not restarted in over two weeks; some updates only finish after a restart.', 'Windows har ikke startet på nytt på over to uker; noen oppdateringer fullføres først etter omstart.')] : []),
-      ...unhealthy.map((d) => L(`Disk “${d.Name}” reports health: ${d.Health}. Back up your files.`, `Disken «${d.Name}» rapporterer helse: ${d.Health}. Ta sikkerhetskopi av filene dine.`)),
+      ...unhealthy.map((d) => L.t("Disk “{0}” reports health: {1}. Back up your files.", "Disken «{0}» rapporterer helse: {1}. Ta sikkerhetskopi av filene dine.", [d.Name, d.Health])),
     ],
   };
 }
@@ -433,7 +433,7 @@ async function listRestorePoints() {
 async function rollback(id, log) {
   const n = parseInt(id, 10);
   if (!n) throw new Error('Invalid restore point');
-  log(L(`Restoring Windows to restore point #${n}. The PC will restart…`, `Gjenoppretter Windows til punkt #${n}. PC-en starter på nytt…`));
+  log(L.t("Restoring Windows to restore point #{0}. The PC will restart…", "Gjenoppretter Windows til punkt #{0}. PC-en starter på nytt…", [n]));
   const r = await psElevated(`Restore-Computer -RestorePoint ${n} -Confirm:$false`);
   return { code: r.code };
 }
@@ -579,7 +579,7 @@ if ($n -gt 0) { 'HIDE_OK' } else { 'HIDE_NOTFOUND' }`);
   if (r.code === 1223) throw new Error(L('Administrator permission was not granted.', 'Administratortillatelse ble ikke gitt.'));
   if (!/HIDE_OK/.test(r.stdout)) throw new Error(L('That update was not found any more.', 'Fant ikke den oppdateringen lenger.'));
   const title = ((r.stdout.match(/TITLE\|(.+)/) || [])[1] || id).trim();
-  log(hidden ? L(`✔ Blocked: ${title}. Windows Update will not install it.`, `✔ Blokkert: ${title}. Windows Update vil ikke installere den.`) : L(`✔ Unblocked: ${title}`, `✔ Blokkering opphevet: ${title}`));
+  log(hidden ? L.t("✔ Blocked: {0}. Windows Update will not install it.", "✔ Blokkert: {0}. Windows Update vil ikke installere den.", [title]) : L.t("✔ Unblocked: {0}", "✔ Blokkering opphevet: {0}", [title]));
   return { title };
 }
 
@@ -796,6 +796,13 @@ function launchCompanion(app) {
 
 // ---------- repair actions ----------
 
+// A drive letter from a problem ("A:"), or the system drive. Anything else is refused.
+function driveArg(arg) {
+  if (arg == null || arg === '') return '$env:SystemDrive';
+  if (!/^[A-Za-z]:$/.test(String(arg))) throw new Error('Invalid drive: ' + arg);
+  return String(arg).toUpperCase();
+}
+
 const FIXES = () => ({
   'win.sfc': {
     label: L('Repair system files (SFC)', 'Reparer systemfiler (SFC)'),
@@ -813,7 +820,7 @@ const FIXES = () => ({
     label: L('Scan system drive for errors', 'Skann systemdisken for feil'),
     description: L('Runs “chkdsk /scan” on the system drive. It only scans while Windows runs and reports problems; it does not lock the drive.', 'Kjører «chkdsk /scan» på systemdisken. Den skanner mens Windows kjører og rapporterer feil; disken låses ikke.'),
     snapshot: false,
-    run: () => psElevated('chkdsk $env:SystemDrive /scan'),
+    run: (arg) => psElevated(`chkdsk ${driveArg(arg)} /scan`),
     // chkdsk /scan: 0 = clean, 1 = fixed, 2 = cleanup only, 3 = could not check,
     // 6/7 = problems that need an offline fix (it prints "run chkdsk /spotfix").
     explain: (code, out) => {
@@ -829,8 +836,12 @@ const FIXES = () => ({
     label: L('Fix drive errors on restart', 'Fiks diskfeil ved omstart'),
     description: L('Schedules “chkdsk /spotfix” on the system drive. Use it when the drive scan says problems must be fixed offline. It runs at the next restart and usually takes seconds, not hours.', 'Planlegger «chkdsk /spotfix» på systemdisken. Bruk den når diskskanningen sier at feil må fikses frakoblet. Den kjører ved neste omstart og tar som regel sekunder, ikke timer.'),
     snapshot: false,
-    run: () => psElevated("'Y' | chkdsk $env:SystemDrive /spotfix"),
-    explain: (code, out) => (/next time the system restarts|neste gang systemet startes|will be checked/i.test(out) || code === 0
+    // On a drive that is not in use, chkdsk takes it offline and repairs it at once;
+    // on the system drive (or a busy one) it answers Y to "repair at next restart".
+    run: (arg) => psElevated(`'Y' | chkdsk ${driveArg(arg)} /spotfix`),
+    explain: (code, out) => (code === 0 && !/next time the system restarts|neste gang systemet startes|will be checked/i.test(out) && /(fixed|corrected|reparert|rettet|no further action|ingen ytterligere|found no problems|fant ingen problemer)/i.test(out)
+      ? { ok: true, clean: true, note: L('The drive was repaired right away. Run the scan again to confirm.', 'Disken ble reparert med en gang. Kjør skanningen igjen for å bekrefte.') }
+      : /next time the system restarts|neste gang systemet startes|will be checked/i.test(out) || code === 0
       ? { ok: true, restart: true, note: L('Scheduled. Restart the PC to fix the errors. Windows shows a short repair screen during startup; do not turn the PC off while it runs. Afterwards, run “Scan system drive for errors” again to confirm.', 'Planlagt. Start PC-en på nytt for å fikse feilene. Windows viser et kort reparasjonsbilde under oppstart; ikke slå av PC-en mens det kjører. Kjør «Skann systemdisken for feil» igjen etterpå for å bekrefte.') }
       : null),
   },
@@ -895,7 +906,7 @@ module.exports = {
     const winget = keys.filter((k) => k.startsWith('winget:')).map((k) => k.slice(7));
     const wu = keys.filter((k) => k.startsWith('wu:')).map((k) => k.slice(3));
     const res = [];
-    if (wu.length) { onProgress({ phase: 'install', label: L(`Downloading and installing ${wu.length} Windows update(s)… this can take a while.`, `Laster ned og installerer ${wu.length} Windows-oppdatering(er)… dette kan ta litt tid.`) }); res.push(...(await installWindowsUpdates(wu, log))); }
+    if (wu.length) { onProgress({ phase: 'install', label: L.t("Downloading and installing {0} Windows update(s)… this can take a while.", "Laster ned og installerer {0} Windows-oppdatering(er)… dette kan ta litt tid.", [wu.length]) }); res.push(...(await installWindowsUpdates(wu, log))); }
     if (winget.length) res.push(...(await installAppUpdates(winget, log, onProgress)));
     return res;
   },

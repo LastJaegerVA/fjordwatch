@@ -364,7 +364,10 @@ async function loadRemoteInfo() {
   $('#remote-info').replaceChildren(...(r.running ? [
     h('p', { class: 'ok small' }, t('On. Open this address on your phone (same Wi-Fi):')),
     ...r.urls.map((u) => h('div', { class: 'small mono' }, u)),
+    ...((r.tailscale || []).length ? [h('p', { class: 'ok small' }, t('From anywhere, with Tailscale on the phone:')), ...r.tailscale.map((u) => h('div', { class: 'small mono' }, u))]
+      : [h('p', { class: 'muted small' }, t('To see it away from home too: install Tailscale on this PC and on your phone and sign in to both with the same account. The address appears here.'))]),
     r.qr ? h('img', { src: r.qr, class: 'qr', alt: 'QR' }) : null,
+    h('p', { class: 'muted small' }, t('On iPhone: open the address in Safari, tap Share → Add to Home Screen, and it opens like an app.')),
     h('p', { class: 'muted small' }, t('Anyone with this address can see the status page, so only share it with devices you trust. Make a new token to lock out old ones.')),
   ] : [h('p', { class: 'muted small' }, t('Off.'))]));
 }
