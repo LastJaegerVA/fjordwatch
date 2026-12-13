@@ -1,7 +1,7 @@
 {
   "name": "fjordwatch",
   "productName": "Fjordwatch",
-  "version": "0.7.6",
+  "version": "0.7.7",
   "description": "Keeps watch over your PC: updates apps and drivers, finds crashes and offers safe, reversible fixes.",
   "main": "src/main.js",
   "author": "LastJaegerVA",

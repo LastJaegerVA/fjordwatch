@@ -238,7 +238,7 @@ async function cached(key, ms, fn) {
   remoteCache.set(key, { t: Date.now(), v });
   return v;
 }
-const stepTitle = (inc, id) => { const st = (inc.steps || []).find((x) => x.id === id); return st ? st.title || (st.fixId ? st.fixId : id) : id; };
+const remoteStepTitle = (inc, id) => stepTitle((inc.steps || []).find((x) => x.id === id)) || id;
 async function remoteSection(name) {
   switch (name) {
     case 'tests': return {
@@ -247,7 +247,7 @@ async function remoteSection(name) {
       stressHistory: readActions().filter((a) => a.type === 'stress').slice(-15).reverse(),
     };
     case 'problems': return cached('problems', 60e3, async () => ({ problems: (await core.scanProblems(7)).problems.filter((p) => !p.noise).sort((a, b) => Date.parse(b.last) - Date.parse(a.last)).slice(0, 40).map((p) => ({ title: p.title, severity: p.severity, count: p.count, last: p.last, explanation: p.explanation, advice: p.advice, known: (p.known || []).map((k) => ({ title: k.title, text: k.text })), sample: p.sample })) }));
-    case 'crashes': return { crashes: crashassist.listIncidents(incidents).map((c) => ({ title: c.title, severity: c.severity, status: c.status, count: c.count, last: c.last, explanation: c.explanation, daysQuiet: c.daysQuiet, quietGoal: c.quietGoal, nextTitle: c.next ? stepTitle(c, c.next) : null, tried: (c.tried || []).map((x) => ({ title: stepTitle(c, x.step), at: x.at, result: x.result })) })) };
+    case 'crashes': return { crashes: crashassist.listIncidents(incidents).map((c) => ({ title: c.title, severity: c.severity, status: c.status, count: c.count, last: c.last, explanation: c.explanation, daysQuiet: c.daysQuiet, quietGoal: c.quietGoal, nextTitle: c.next ? remoteStepTitle(c, c.next) : null, tried: (c.tried || []).map((x) => ({ title: remoteStepTitle(c, x.step), at: x.at, result: x.result })) })) };
     case 'advice': return cached('advice', 60e3, async () => { const a = lastAdvice || await adviceCheck(); return { findings: a.findings.map((f) => ({ title: f.title, detail: f.detail, steps: f.steps, impact: f.impact, evidence: f.evidence, dismissed: f.dismissed })), applied: (a.applied || []).map((x) => ({ id: x.id, title: x.title })) }; });
     case 'hardware': return cached('hardware', 8e3, async () => {
       const [overview, sensors, wear] = await Promise.all([cached('overview', 120e3, () => core.getOverview()).catch(() => ({})), extras.readSensors().catch(() => ({})), cached('wear', 300e3, () => core.diskWearStatus()).catch(() => [])]);
